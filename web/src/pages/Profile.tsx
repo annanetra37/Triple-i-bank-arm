@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, fmt } from "../api";
 import { useEngagement } from "../hooks";
-import { ErrorBox, Help } from "../components/ui";
+import { ErrorBox, Info } from "../components/ui";
 
 const FIELDS: [string, string, boolean][] = [
   ["pbt", "Profit before tax (AMD)", true], ["equity", "Equity (AMD)", true], ["total_gross_loans", "Total gross loans (AMD)", true],
@@ -48,14 +48,14 @@ export default function Profile() {
         <button className="primary" disabled={ro} onClick={() => save.mutate({ profile: p })}>Save profile</button>
         {data.financial_anchors_amd && (
           <>
-            <h3>Financial magnitude anchors (from PBT) <Help text="Each financial score 1–5 corresponds to a % of profit before tax set in the library method parameters." /></h3>
+            <h3>Financial magnitude anchors (from PBT) <Info term="anchors" text="Each financial score 1–5 corresponds to a % of profit before tax set in the library method parameters." /></h3>
             <table><thead><tr><th>Score</th><th className="num">Threshold (AMD)</th><th className="num">AMD bn</th></tr></thead>
               <tbody>{Object.entries(data.financial_anchors_amd).map(([k, v]: any) => <tr key={k}><td>{k}</td><td className="num">{fmt.amd(v)}</td><td className="num">{fmt.bn(v)}</td></tr>)}</tbody></table>
           </>
         )}
       </div>
       <div className="card">
-        <h3>Time horizons (IFRS S1 ¶30)</h3>
+        <h3>Time horizons (IFRS S1 ¶30) <Info term="horizon" /></h3>
         <p className="small muted">Defaults: short ≤ 1 year, medium 1–5 years, long &gt; 5 years. Link each horizon to the bank's planning cycle. Changing horizons after scoring starts needs a reason.</p>
         <div className="grid g3">
           <div className="field"><label>Short term ends after (years)</label><input disabled={ro} type="number" value={h.short_years ?? 1} onChange={(e) => setH({ ...h, short_years: +e.target.value })} /></div>

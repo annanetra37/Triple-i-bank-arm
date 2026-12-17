@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmt } from "../api";
 import { useAuth } from "../auth";
-import { Badge, ErrorBox, Modal, Tabs } from "../components/ui";
+import { Badge, ErrorBox, Modal, Tabs, Info } from "../components/ui";
 
 export default function Library() {
   const { has } = useAuth();
@@ -21,7 +21,7 @@ export default function Library() {
   return (
     <>
       <div className="topbar">
-        <div><h1>Library</h1><p className="muted">Fixed content shared by all banks: topics, requirements, method parameters, request list and peers. Versions go Draft → Published → Retired; published versions are read-only and every engagement is pinned to one.</p></div>
+        <div><h1>Library <Info term="library" /></h1><p className="muted">Fixed content shared by all banks: topics, requirements, method parameters, request list and peers. Versions go Draft → Published → Retired; published versions are read-only and every engagement is pinned to one.</p></div>
         <div className="row">
           <select value={vid} onChange={(e) => setVid(e.target.value)} style={{ width: 220 }}>{(versions.data || []).map((x) => <option key={x.id} value={x.id}>{x.code} ({x.status})</option>)}</select>
           {edit && <button onClick={() => setNewDraft(true)}>New draft from this version</button>}

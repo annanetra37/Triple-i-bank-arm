@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triple I · ESG Materiality Toolkit · Deploy on Railway</title>
+<meta name="claude:search" content="Step-by-step interactive checklist for deploying the Triple I ESG Materiality Toolkit on Railway: services, config file paths, variables with copy buttons, a secret generator and troubleshooting, including the Railpack 'could not determine how to build the app' error.">
+<style>
+@font-face{font-family:"Archivo";font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url(fonts/archivo-latin-wdth-normal.woff2) format("woff2-variations")}
+:root{color-scheme:light;--deep:#003700;--brand:#1d6b2c;--soft:#eaf3e7;--mint:#9fd38f;--ink:#132013;--muted:#526052;--line:#dbe3d7;--panel:#f5f8f3;--warn:#fff4e0;--warnink:#8a3b06}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:16px/1.55 Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#fff;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;color:var(--deep);margin:0 0 8px}
+h1{font-size:clamp(30px,4.4vw,48px);font-stretch:120%;line-height:1.05;color:#fff}
+h2{font-size:clamp(22px,2.6vw,28px);font-stretch:112%}
+h3{font-size:17px;margin-top:14px}
+p{max-width:72ch}
+a{color:var(--brand)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+code{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.top{background:var(--deep);color:#fff;display:flex;align-items:center;gap:12px;padding:12px max(5vw,16px)}
+.wm{font-weight:800;font-stretch:125%;letter-spacing:.06em;font-size:17px}
+.pr{font-size:13px;opacity:.75;border-left:1px solid rgba(255,255,255,.3);padding-left:12px}
+.hero{background:var(--deep);color:#d8ead3;padding:clamp(24px,4vw,48px) max(5vw,16px) clamp(28px,4vw,52px)}
+.hero p{font-size:18px;color:#cfe3ca}
+.wrap{max-width:1100px;margin:0 auto}
+.band{padding:clamp(24px,4vw,44px) max(5vw,16px)}
+.band.alt{background:var(--panel)}
+.progress{display:flex;align-items:center;gap:12px;margin-top:18px;flex-wrap:wrap}
+.bar{flex:1;min-width:200px;height:10px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--mint);transition:width .3s}
+.arch{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:14px 0}
+.svc{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.svc b{display:block;color:var(--deep);font-stretch:110%}
+.svc small{color:var(--muted);display:block}
+.svc.opt{border-style:dashed}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px;background:var(--soft);color:var(--deep);margin-top:6px}
+.tag.o{background:#f0f0ec;color:var(--muted)}
+.steps{display:grid;gap:12px;counter-reset:s}
+details.step{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+details.step[open]{box-shadow:0 8px 24px rgba(0,40,0,.07)}
+details.step summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:14px 16px;min-height:56px}
+details.step summary::-webkit-details-marker{display:none}
+.num{width:34px;height:34px;border-radius:50%;background:var(--deep);color:#fff;display:grid;place-items:center;font-weight:800}
+.step.done .num{background:var(--mint);color:var(--deep)}
+.step.done .num::after{content:"✓"}
+.step.done .num span{display:none}
+summary b{font-size:18px;color:var(--deep)}
+summary small{display:block;color:var(--muted)}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);white-space:nowrap}
+.chk input{width:22px;height:22px;accent-color:var(--deep)}
+.body{padding:2px 18px 18px 66px}
+.body ol{padding-left:20px}.body li{margin:6px 0}
+.click{display:inline-block;background:var(--soft);color:var(--deep);border-radius:6px;padding:0 6px;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--muted)}
+.copy{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;color:var(--deep);white-space:nowrap;min-height:34px}
+.copy.ok{background:var(--deep);color:#fff;border-color:var(--deep)}
+.val{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.val code{word-break:break-all}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.tabs button{font:inherit;font-size:15px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 14px;cursor:pointer;min-height:42px}
+.tabs button[aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
+.note{background:var(--soft);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:15px}
+.warn{background:var(--warn);color:var(--warnink);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:15px}
+.gen{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.gen code{flex:1;min-width:220px;padding:8px 10px;word-break:break-all}
+.ts details{border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:10px}
+.ts summary{cursor:pointer;padding:12px 16px;font-weight:700;color:var(--deep);min-height:48px;display:flex;align-items:center}
+.ts .in{padding:0 16px 14px}
+pre.log{background:#0f1a0f;color:#cfe3ca;border-radius:10px;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.45}
+.ok-list li::marker{content:"✓  ";color:var(--brand);font-weight:700}
+footer{background:var(--deep);color:#cfe3ca;font-size:14px;padding:22px max(5vw,16px)}
+footer code{background:rgba(255,255,255,.1);border-color:transparent;color:#fff}
+@media(max-width:640px){.body{padding:2px 14px 16px}details.step summary{grid-template-columns:auto 1fr}.chk{grid-column:1/-1}table.stack thead{display:none}table.stack tr{display:grid;padding:8px 0}table.stack td{border:0;padding:3px 0}}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="top">
+  <svg viewBox="1 1 134 126" width="30" height="28" fill="#fff" aria-hidden="true"><defs><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="55" y1="33" x2="28" y2="83"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="gr" gradientUnits="userSpaceOnUse" x1="111" y1="93" x2="87" y2="48"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="gb" gradientUnits="userSpaceOnUse" x1="37" y1="115" x2="104" y2="115"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><circle cx="67" cy="12" r="9.5"/><circle cx="12" cy="115" r="9.5"/><circle cx="123" cy="115" r="9.5"/><line x1="55" y1="33" x2="28" y2="83" stroke="url(#gl)" stroke-width="17" stroke-linecap="round"/><line x1="111" y1="93" x2="87" y2="48" stroke="url(#gr)" stroke-width="17" stroke-linecap="round"/><line x1="37" y1="115" x2="104" y2="115" stroke="url(#gb)" stroke-width="17.5" stroke-linecap="round"/></svg>
+  <span class="wm">TRIPLE I</span><span class="pr">ESG Materiality Toolkit · Deploy on Railway</span>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <h1>Deploy on Railway, step by step</h1>
+    <p>About 20 minutes. Tick each step as you go; your progress is saved in this browser. The minimum setup is two services and a database.</p>
+    <div class="progress"><div class="bar" aria-hidden="true"><i id="bar"></i></div><span id="ptext">0 of 6 steps done</span></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>What you are building</h2>
+    <p>One Railway project, built from one GitHub repository. Each box is a Railway service.</p>
+    <div class="arch">
+      <div class="svc"><b>web</b><small>The app people open, plus the guide at /guide.html</small><span class="tag">Required</span></div>
+      <div class="svc"><b>api</b><small>The back end: logins, data, engine, audit log</small><span class="tag">Required</span></div>
+      <div class="svc"><b>Postgres</b><small>The database (Railway plugin)</small><span class="tag">Required</span></div>
+      <div class="svc opt"><b>Redis + worker</b><small>Runs the engine in the background. Without it, the API runs jobs itself.</small><span class="tag o">Optional</span></div>
+      <div class="svc opt"><b>nightly</b><small>01:15 UTC backup and audit-chain check</small><span class="tag o">Optional · production</span></div>
+      <div class="svc opt"><b>Bucket (S3 / R2)</b><small>File storage. Without it, files are kept in Postgres.</small><span class="tag o">Optional · production</span></div>
+    </div>
+    <div class="note"><b>The one rule:</b> never set a <i>Root Directory</i> on a service. Every service builds from the repository root and points at its own <b>Railway config file</b> instead. Getting this wrong causes the Railpack error (see Troubleshooting).</div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>The steps</h2>
+    <div class="steps" id="steps">
+
+      <details class="step" data-k="1" open>
+        <summary><span class="num"><span>1</span></span><span><b>Create the project and the database</b><small>New project from GitHub, then add Postgres</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
+        <div class="body"><ol>
+          <li>In Railway: <span class="click">New Project</span> → <span class="click">Deploy from GitHub repo</span> → choose <code>Triple-i-bank-arm</code>.</li>
+          <li>Railway creates a first service. The repository's root <code>railway.json</code> makes it build the <b>API</b>. Rename it: <span class="click">Settings</span> → Service name → <code>api</code>.</li>
+          <li>In the project canvas: <span class="click">Create</span> → <span class="click">Database</span> → <span class="click">Add PostgreSQL</span>.</li>
+          <li>Optional: <span class="click">Create</span> → <span class="click">Database</span> → <span class="click">Add Redis</span>.</li>
+        </ol></div>
+      </details>
+
+      <details class="step" data-k="2">
+        <summary><span class="num"><span>2</span></span><span><b>Point each service at its config file</b><small>This is what tells Railway to use our Dockerfiles</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
+        <div class="body">
+          <p>For each extra service: <span class="click">Create</span> → <span class="click">GitHub Repo</span> → <code>Triple-i-bank-arm</code>. Then open it → <span class="click">Settings</span> → <span class="click">Config-as-code</span> → <b>Railway config file</b>, and paste the path:</p>
+          <table class="stack"><thead><tr><th>Service</th><th>Railway config file</th><th>Needed?</th></tr></thead><tbody id="svcrows"></tbody></table>
+          <div class="warn">Leave <b>Root Directory</b> empty on every service. Under <i>Build</i>, the builder should read <b>Dockerfile</b>, not Railpack.</div>
+        </div>
+      </details>
+
+      <details class="step" data-k="3">
+        <summary><span class="num"><span>3</span></span><span><b>Give api and web a public address</b><small>Settings → Networking → Generate Domain</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
+        <div class="body"><ol>
+          <li>Open <code>api</code> → <span class="click">Settings</span> → <span class="click">Networking</span> → <span class="click">Generate Domain</span>.</li>
+          <li>Do the same for <code>web</code>.</li>
+          <li>The next step refers to these domains with <code>${{api.RAILWAY_PUBLIC_DOMAIN}}</code> and <code>${{web.RAILWAY_PUBLIC_DOMAIN}}</code>, so you do not need to copy them.</li>
+        </ol></div>
+      </details>
+
+      <details class="step" data-k="4">
+        <summary><span class="num"><span>4</span></span><span><b>Set the variables</b><small>Per service, in its Variables tab</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
+        <div class="body">
+          <p>Pick a service, then copy each value into its <span class="click">Variables</span> tab (<span class="click">New Variable</span> or <span class="click">Raw Editor</span>). Text like <code>${{Postgres.DATABASE_URL}}</code> is a Railway reference: paste it exactly as shown.</p>
+          <div class="tabs" id="vtabs" role="tablist"></div>
+          <table class="stack"><thead><tr><th>Variable</th><th>Value</th><th>Why</th></tr></thead><tbody id="vrows"></tbody></table>
+          <p class="mono" style="margin:6px 0 0"><button class="copy" id="rawcopy">Copy all for the Raw Editor</button></p>
+          <h3>Generate a JWT secret</h3>
+          <p>Made in your browser; nothing is sent anywhere. Paste it as <code>JWT_SECRET</code> on api (and worker, if you use it).</p>
+          <div class="gen"><code id="secret">–</code><button class="copy" id="regen">Generate</button><button class="copy" id="secretcopy">Copy</button></div>
+        </div>
+      </details>
+
+      <details class="step" data-k="5">
+        <summary><span class="num"><span>5</span></span><span><b>Deploy api, then web</b><small>And read the logs for the two lines that matter</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
+        <div class="body"><ol>
+          <li>Deploy <code>api</code>. In <span class="click">Deployments</span> → the latest → <span class="click">Deploy Logs</span>, the pre-deploy step should print:
+            <pre class="log">INFO:emt.seed:Created admin you@yourbank.am
+INFO:emt.seed:Created library DEMO-2026.1</pre>
+            then the health check on <code>/health</code> turns green.</li>
+          <li>Deploy <code>web</code>. Its health check is also <code>/health</code>.</li>
+          <li>Optional: deploy <code>worker</code> and <code>nightly</code>.</li>
+        </ol></div>
+      </details>
+
+      <details class="step" data-k="6">
+        <summary><span class="num"><span>6</span></span><span><b>First sign-in and safety settings</b><small>Open the web domain</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
+        <div class="body"><ol>
+          <li>Open the <code>web</code> domain: you should see the green Triple I sign-in page.</li>
+          <li>Sign in with <code>ADMIN_EMAIL</code> and <code>ADMIN_PASSWORD</code>. A one-minute tour opens.</li>
+          <li><span class="click">Account</span>: set up two-factor authentication (required for Admin and Lead reviewer) and change the password.</li>
+          <li><span class="click">Banks and users</span>: add your bank and invite the team.</li>
+          <li>In each service's settings, turn on <b>Wait for CI</b>, so a failing build never deploys.</li>
+          <li>Production: set <code>SEED_DEMO=false</code> and add a bucket (versioning on, public access blocked).</li>
+        </ol></div>
+      </details>
+
+    </div>
+  </div>
+</section>
+
+<section class="band ts" id="troubleshooting">
+  <div class="wrap">
+    <h2>Troubleshooting</h2>
+    <details open>
+      <summary>“Railpack could not determine how to build the app” · “Script start.sh not found”</summary>
+      <div class="in">
+        <pre class="log">using build driver bundled railpack
+  ↳ Found .dockerignore file, applying filters
+  ⚠ Script start.sh not found
+  ✖ Railpack could not determine how to build the app.</pre>
+        <p><b>What happened:</b> the service had no config file, so Railway fell back to its automatic builder on the repository root. The root holds several apps (api, web, engine…), so Railpack could not guess which one to build. The repository now has a root <code>railway.json</code>, so a fresh service builds the API. To fix an existing service:</p>
+        <ol>
+          <li>Open the failing service → <span class="click">Settings</span> → <span class="click">Config-as-code</span> → <b>Railway config file</b>.</li>
+          <li>Enter <code>/api/railway.json</code> (for the web service: <code>/web/railway.json</code>).</li>
+          <li>Check that <b>Root Directory</b> is empty and the builder shows <b>Dockerfile</b>.</li>
+          <li>Click <span class="click">Deploy</span>, or push any commit.</li>
+        </ol>
+      </div>
+    </details>
+    <details>
+      <summary>The app loads but sign-in fails (“Failed to fetch”)</summary>
+      <div class="in"><p><code>API_URL</code> on <b>web</b> must be the API's public <code>https://</code> address, and <code>CORS_ORIGINS</code> on <b>api</b> must be the web's public <code>https://</code> address. Fix both and redeploy both.</p></div>
+    </details>
+    <details>
+      <summary>API fails at pre-deploy with a database error</summary>
+      <div class="in"><p><code>DATABASE_URL</code> is missing or does not reference the database. Set it to <code>${{Postgres.DATABASE_URL}}</code> (both <code>postgres://</code> and <code>postgresql://</code> work).</p></div>
+    </details>
+    <details>
+      <summary>API stops on start with “JWT_SECRET must be set…”</summary>
+      <div class="in"><p>On Railway the API refuses to start with the built-in default secret, so tokens can never be forged. Generate one in step 4 and set <code>JWT_SECRET</code>.</p></div>
+    </details>
+    <details>
+      <summary>The admin cannot sign in</summary>
+      <div class="in"><p><code>ADMIN_EMAIL</code> and <code>ADMIN_PASSWORD</code> are used only while the database has no users. If you changed them after the first deploy, use the original values. After 5 wrong passwords the account locks for 15 minutes.</p></div>
+    </details>
+    <details>
+      <summary>Uploads or downloads fail in production</summary>
+      <div class="in"><p>Check the five bucket variables on api, worker and nightly. For Cloudflare R2 the region is <code>auto</code> and the endpoint is <code>https://&lt;account&gt;.r2.cloudflarestorage.com</code>.</p></div>
+    </details>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Checked before handing over</h2>
+    <ul class="ok-list">
+      <li>The API image builds, runs the migrations and the seed on an empty Postgres, answers <code>/health</code> and accepts a login.</li>
+      <li>The web image builds, serves the app, the guide, fonts and <code>/health</code>, and writes its config from <code>API_URL</code>.</li>
+      <li>Automated checks (tests, linting, type checks, dependency scans) run on every push in GitHub.</li>
+    </ul>
+    <p class="note">Not checked: a deployment on Railway itself. Railway's interface changes from time to time; if a button has moved, the setting names above (Config-as-code, Root Directory, Generate Domain, Variables) are what to look for.</p>
+  </div>
+</section>
+
+<footer>Triple I · ESG Materiality Toolkit. The same instructions are in <code>docs/DEPLOY_RAILWAY.md</code> in the repository.</footer>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SVC = [["api","/api/railway.json","Required"],["web","/web/railway.json","Required"],["worker","/worker/railway.json","Optional (with Redis)"],["nightly","/nightly/railway.json","Optional (production)"]];
+$("svcrows").innerHTML = SVC.map(([n, p, r]) => `<tr><td><b>${n}</b></td><td><div class="val"><code>${p}</code><button class="copy" data-copy="${p}">Copy</button></div></td><td>${r}</td></tr>`).join("");
+const V = {
+  api: [
+    ["DATABASE_URL","${{Postgres.DATABASE_URL}}","Connects to the database"],
+    ["JWT_SECRET","(generate below)","Signs sign-in tokens. 32+ random characters"],
+    ["CORS_ORIGINS","https://${{web.RAILWAY_PUBLIC_DOMAIN}}","Only the web app may call the API"],
+    ["ADMIN_EMAIL","you@yourbank.am","First administrator (used once, while no user exists)"],
+    ["ADMIN_PASSWORD","(a strong temporary password)","Change it after the first sign-in"],
+    ["SEED_DEMO","true","Adds the fictional Demo Bank to practise on. false in production"],
+    ["ENVIRONMENT","staging","staging or production"],
+    ["REDIS_URL","${{Redis.REDIS_URL}}","Optional: only if you added Redis"],
+  ],
+  web: [["API_URL","https://${{api.RAILWAY_PUBLIC_DOMAIN}}","Where the app finds the API"]],
+  worker: [["DATABASE_URL","${{Postgres.DATABASE_URL}}","Same database"],["REDIS_URL","${{Redis.REDIS_URL}}","Job queue"],["JWT_SECRET","(same as api)","Same secret as api"]],
+  nightly: [["DATABASE_URL","${{Postgres.DATABASE_URL}}","Database to back up"],["S3_BUCKET","your-bucket","Where backups go (plus the other four S3_/AWS_ variables)"]],
+};
+let vt = "api";
+function drawV() {
+  $("vtabs").innerHTML = Object.keys(V).map((k) => `<button role="tab" aria-pressed="${k === vt}" data-v="${k}">${k}</button>`).join("");
+  $("vrows").innerHTML = V[vt].map(([k, v, w]) => `<tr><td><code>${k}</code></td><td><div class="val"><code>${esc(v)}</code>${v.startsWith("(") ? "" : `<button class="copy" data-copy="${esc(v)}">Copy</button>`}</div></td><td>${esc(w)}</td></tr>`).join("");
+}
+$("vtabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) { vt = b.dataset.v; drawV(); } });
+drawV();
+$("rawcopy").addEventListener("click", (e) => copy(V[vt].map(([k, v]) => `${k}=${k === "JWT_SECRET" && secret ? secret : v}`).join("\n"), e.currentTarget));
+let secret = "";
+function gen() { const a = new Uint8Array(48); crypto.getRandomValues(a); secret = Array.from(a, (b) => b.toString(16).padStart(2, "0")).join(""); $("secret").textContent = secret; }
+$("regen").addEventListener("click", gen); gen();
+$("secretcopy").addEventListener("click", (e) => copy(secret, e.currentTarget));
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); } catch (e) { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (x) {} t.remove(); }
+  const o = btn.textContent; btn.textContent = "Copied"; btn.classList.add("ok"); setTimeout(() => { btn.textContent = o; btn.classList.remove("ok"); }, 1400);
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("button[data-copy]"); if (b) copy(b.dataset.copy, b); });
+const KEY = "emt_deploy_steps";
+let done = {}; try { done = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+const steps = [...document.querySelectorAll("details.step")];
+function drawP() {
+  const n = steps.filter((s) => done[s.dataset.k]).length;
+  $("bar").style.width = (n / steps.length * 100) + "%";
+  $("ptext").textContent = `${n} of ${steps.length} steps done`;
+  steps.forEach((s) => { s.classList.toggle("done", !!done[s.dataset.k]); s.querySelector("input").checked = !!done[s.dataset.k]; });
+}
+steps.forEach((s, i) => s.querySelector("input").addEventListener("change", (e) => {
+  done[s.dataset.k] = e.target.checked; try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (x) {}
+  if (e.target.checked) { s.open = false; if (steps[i + 1]) steps[i + 1].open = true; }
+  drawP();
+}));
+drawP();
+}
+</script>
+</body>
+</html>

@@ -15,9 +15,9 @@ documents → loan book → materiality screening (Layers 1–3) → grouping �
 | Database | PostgreSQL 16 | – | Railway Postgres |
 | Files | S3-compatible bucket (falls back to Postgres) | – | external |
 
-- **Deploy on Railway:** [docs/DEPLOY_RAILWAY.md](docs/DEPLOY_RAILWAY.md)
+- **Deploy on Railway:** [docs/DEPLOY_RAILWAY.md](docs/DEPLOY_RAILWAY.md), or the interactive checklist [docs/deploy-guide.html](docs/deploy-guide.html)
 - **What is built, and what is not yet:** [docs/BACKLOG_STATUS.md](docs/BACKLOG_STATUS.md)
-- **User guide (interactive):** `web/public/guide.html`, served by the app at `/guide.html`
+- **User guide and A-to-Z map (interactive):** `web/public/guide.html`, served by the app at `/guide.html`. The journey content shared by the app and the guide is in `web/public/journey.js`
 - **Loading the real V15 library and data:** [docs/DATA_IMPORT.md](docs/DATA_IMPORT.md)
 - **Backups and restore:** [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)
 

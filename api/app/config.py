@@ -1,6 +1,10 @@
+import os
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_JWT_SECRET = "change-me-in-railway"
 
 
 class Settings(BaseSettings):
@@ -8,7 +12,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://emt:emt@localhost:5432/emt"
     redis_url: str | None = None
-    jwt_secret: str = "change-me-in-railway"
+    jwt_secret: str = DEFAULT_JWT_SECRET
     access_token_minutes: int = 30
     refresh_token_days: int = 7
     cors_origins: str = "http://localhost:5173"
@@ -24,6 +28,14 @@ class Settings(BaseSettings):
     max_failed_logins: int = 5
     lockout_minutes: int = 15
     environment: str = "development"
+
+    @model_validator(mode="after")
+    def _secret_is_set_outside_development(self) -> "Settings":
+        # Railway sets RAILWAY_ENVIRONMENT_NAME on every deployment, so a forgotten ENVIRONMENT still counts.
+        deployed = self.environment != "development" or bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME"))
+        if deployed and (self.jwt_secret == DEFAULT_JWT_SECRET or len(self.jwt_secret) < 32):
+            raise ValueError("JWT_SECRET must be set to a random string of at least 32 characters")
+        return self
 
     @property
     def sqlalchemy_url(self) -> str:

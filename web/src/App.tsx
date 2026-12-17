@@ -1,4 +1,5 @@
-import { Navigate, NavLink, Outlet, Route, Routes, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, tokens } from "./api";
 import { ROLE_LABELS, useAuth } from "./auth";
@@ -19,58 +20,99 @@ import AuditLog from "./pages/AuditLog";
 import Library from "./pages/Library";
 import Admin from "./pages/Admin";
 import Account from "./pages/Account";
+import { Brand } from "./components/Brand";
+import { JourneyBar, StepFooter, StepGuide } from "./components/Journey";
+import { Tour, tourKey } from "./components/Tour";
+import { LAST_ENGAGEMENT_KEY, PHASES, stepByNo, stepHref, stepsForPage, visibleSteps } from "./journey";
 
 function Shell() {
   const { me, loading, has, logout } = useAuth();
   const { eid } = useParams();
+  const loc = useLocation();
+  const [params] = useSearchParams();
+  const [tour, setTour] = useState(false);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => setMenu(false), [loc.pathname, loc.search]);
   const eng = useQuery({ queryKey: ["engagement", eid], queryFn: () => api(`/engagements/${eid}`), enabled: !!eid });
+  useEffect(() => { if (eid) localStorage.setItem(LAST_ENGAGEMENT_KEY, eid); }, [eid]);
+  useEffect(() => { if (me && !localStorage.getItem(tourKey(me.id))) setTour(true); }, [me]);
   if (!tokens.access) return <Navigate to="/login" />;
   if (loading || !me) return <div className="main muted">Loading…</div>;
-  const steps: Record<number, string> = {};
-  (eng.data?.steps || []).forEach((s: any) => (steps[s.step_no] = s.status));
-  const st = (n: number) => (steps[n] === "Approved" ? " ✓" : steps[n] === "In review" ? " •" : "");
+  const closeTour = () => { localStorage.setItem(tourKey(me.id), "1"); setTour(false); };
+  const statuses: Record<number, string> = {};
+  (eng.data?.steps || []).forEach((s: any) => (statuses[s.step_no] = s.status));
   const bankOnly = me.roles.every((r) => r.role.startsWith("bank_"));
+  const segment = eid ? loc.pathname.split("/")[3] || "" : "";
+  const pageSteps = eid ? stepsForPage(segment, params.get("tab")) : [];
+  const here = loc.pathname + loc.search;
+  const isActive = (href: string) => here === href || (!href.includes("?") && loc.pathname === href) ||
+    (href.endsWith("?tab=l1") && loc.pathname === href.replace("?tab=l1", "") && !params.get("tab"));
+  const mark = (n: number) => (statuses[n] === "Approved" ? <span className="nav-st done" title="Done">✓</span> : statuses[n] === "In review" ? <span className="nav-st review" title="In review">●</span> : null);
   return (
     <div className="app">
-      <nav className="side">
-        <div className="logo">ESG Materiality Toolkit<small>IFRS S1/S2 preparation</small></div>
+      <a className="skip" href="#main">Skip to content</a>
+      <nav className={`side${menu ? " open" : ""}`} aria-label="Main">
+        <div className="side-top">
+          <Link to="/" className="side-brand"><Brand size={30} /></Link>
+          <button className="menu-btn" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? "Close" : "Menu"}</button>
+        </div>
         <NavLink to="/" end>Engagements</NavLink>
         {has("admin", "library_admin", "lead_reviewer", "consultant", "auditor") && <NavLink to="/library">Library</NavLink>}
         {has("admin", "auditor", "lead_reviewer", "consultant") && <NavLink to="/audit">Audit log</NavLink>}
         {has("admin") && <NavLink to="/admin">Banks and users</NavLink>}
-        <a href="/guide.html" target="_blank" rel="noreferrer">User guide ↗</a>
         {eid && eng.data && (
-          <>
-            <div className="sec">{eng.data.engagement.code}</div>
-            <NavLink to={`/e/${eid}`} end>Dashboard</NavLink>
-            {!bankOnly && <NavLink to={`/e/${eid}/profile`}><span className="stepno">0</span>Profile and horizons{st(0)}</NavLink>}
-            <NavLink to={`/e/${eid}/documents`}><span className="stepno">1</span>Documents{st(1)}</NavLink>
-            {!bankOnly && <>
-              <NavLink to={`/e/${eid}/loanbook`}><span className="stepno">2</span>Loan book{st(2)}</NavLink>
-              <NavLink to={`/e/${eid}/topics`}><span className="stepno">4</span>Layers 1–3{st(4)}{st(5)}</NavLink>
-              <NavLink to={`/e/${eid}/peers`}><span className="stepno">6</span>Peers{st(6)}</NavLink>
-              <NavLink to={`/e/${eid}/grouping`}><span className="stepno">7</span>Grouping{st(7)}</NavLink>
-              <NavLink to={`/e/${eid}/scoring`}><span className="stepno">8</span>Scoring{st(8)}</NavLink>
-            </>}
-            <NavLink to={`/e/${eid}/results`}><span className="stepno">9</span>Runs and results{st(9)}</NavLink>
-            {!bankOnly && <>
-              <NavLink to={`/e/${eid}/checks`}>Quality checks</NavLink>
-              <NavLink to={`/e/${eid}/exports`}><span className="stepno">13</span>Exports{st(13)}</NavLink>
-              <NavLink to={`/e/${eid}/audit`}>History (audit)</NavLink>
-            </>}
-          </>
+          <div className="side-eng">
+            <div className="sec">{eng.data.engagement.code} · {eng.data.tenant.name}</div>
+            <NavLink to={`/e/${eid}`} end className="overview">Overview and next step</NavLink>
+            {PHASES.map((p) => {
+              const steps = visibleSteps(bankOnly).filter((s) => p.steps.includes(s.n));
+              if (!steps.length) return null;
+              return (
+                <div key={p.key} className="side-phase">
+                  <div className="ph">{p.name}</div>
+                  {steps.map((s) => {
+                    const href = stepHref(eid, s);
+                    if (!href) return <span key={s.n} className="side-step planned" title="Coming in a later release"><span className="stepno">{s.n}</span>{s.title}<span className="soon">soon</span></span>;
+                    return (
+                      <Link key={s.n} to={href} className={`side-step${isActive(href) && pageSteps.includes(s.n) ? " active" : ""}`}>
+                        <span className="stepno">{s.n}</span>{s.title}{mark(s.n)}
+                      </Link>
+                    );
+                  })}
+                  {p.key === "assess" && !bankOnly && <NavLink to={`/e/${eid}/checks`} className="side-step"><span className="stepno">Q</span>Quality checks</NavLink>}
+                </div>
+              );
+            })}
+            {!bankOnly && <NavLink to={`/e/${eid}/audit`} className="side-step"><span className="stepno">⟲</span>History (audit)</NavLink>}
+          </div>
         )}
+        <div className="sec">Help</div>
+        <a href="/guide.html" target="_blank" rel="noreferrer">Guide and map ↗</a>
+        <a href="#" onClick={(e) => { e.preventDefault(); setTour(true); }}>Take the tour</a>
         <div className="sec">Signed in</div>
         <NavLink to="/account">{me.name}</NavLink>
-        <div className="small" style={{ padding: "0 10px", opacity: .7 }}>{me.roles.map((r) => ROLE_LABELS[r.role] + (r.tenant_name ? ` (${r.tenant_name})` : "")).join(", ")}</div>
+        <div className="small side-roles">{me.roles.map((r) => ROLE_LABELS[r.role] + (r.tenant_name ? ` (${r.tenant_name})` : "")).join(", ")}</div>
         <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>Sign out</a>
       </nav>
-      <main className="main">
+      <main className="main" id="main">
         {me.needs_2fa_setup && <div className="alert warn">Your role requires two-factor authentication. <NavLink to="/account">Set it up now</NavLink>.</div>}
+        {eid && eng.data && <JourneyBar eid={eid} statuses={statuses} current={pageSteps} bankOnly={bankOnly} />}
+        {eid && pageSteps.length > 0 && <StepGuide key={pageSteps[0]} stepNos={pageSteps} statuses={statuses} />}
         <Outlet />
+        {eid && eng.data && pageSteps.length > 0 && <StepFooter eid={eid} stepNos={pageSteps} statuses={statuses} bankOnly={bankOnly} />}
       </main>
+      {tour && <Tour onClose={closeTour} />}
     </div>
   );
+}
+
+/** /go/step/:n — used by the guide map's "Open this step in the app" links. */
+function GoToStep() {
+  const { n } = useParams();
+  const eid = localStorage.getItem(LAST_ENGAGEMENT_KEY);
+  const s = stepByNo(Number(n));
+  if (!eid || !s) return <Navigate to="/" state={{ pickFor: s?.n }} replace />;
+  return <Navigate to={stepHref(eid, s) || `/e/${eid}`} replace />;
 }
 
 export default function App() {
@@ -96,6 +138,7 @@ export default function App() {
         <Route path="/e/:eid/exports" element={<Exports />} />
         <Route path="/e/:eid/audit" element={<AuditLog />} />
       </Route>
+      <Route path="/go/step/:n" element={<GoToStep />} />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
   );

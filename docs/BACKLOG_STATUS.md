@@ -6,15 +6,26 @@ tested, deployable application. Items marked Partial or Not started are listed s
 
 Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 
+## Beyond the backlog: Triple I design and first-time user experience
+| Item | Status | Note |
+|---|---|---|
+| Triple I branding | ✅ | Logo mark as SVG, Triple I green, Archivo (self-hosted, OFL), favicon, branded sign-in, guide and deploy guide |
+| A-to-Z journey | ✅ | Shared journey content (`web/public/journey.js`) drives the app and the guide map: 5 phases, 14 steps |
+| Journey bar and step cards | ✅ | Every step page shows where you are, what the step is, why, what you need, what to do and when you are done; previous/next and "send to review" at the bottom |
+| Dashboard next step and journey map | ✅ | "Your next step" card and a five-lane journey map with status and actions |
+| Info points | ✅ | Click-to-open explanations (ⓘ) on key fields and numbers, from one shared glossary |
+| First-time tour and "Start here" | ✅ | Five-slide tour after the first sign-in (reopen from the menu); start-here cards on the home page |
+| Guide ↔ app links | ✅ | Guide steps open the same step in the app (`/go/step/N`); every step card links back to the map |
+
 ## Epic 0: Platform and Railway deployment
 | Story | Status | Note |
 |---|---|---|
 | 0.1 Repository and CI | ✅ | `web/ api/ worker/ engine/ library/ tests/ docs/`; GitHub Actions: ruff, mypy (engine), tsc, tests, migration up/down/check, pip-audit, npm audit; pre-commit config |
-| 0.2 Railway environments | 🟡 | Dockerfiles + `railway.json` per service, pre-deploy migrations, `/health`. Environments are set up in the Railway UI (see DEPLOY_RAILWAY.md). Docker images were not built in the development sandbox (no registry access): first Railway build is the real test |
+| 0.2 Railway environments | 🟡 | Dockerfiles + `railway.json` per service plus a root `railway.json` (API) so Railway never falls back to Railpack; pre-deploy migrations, `/health`. Both images built and run locally (migrations, seed, health, login). Staging/production environments are created in the Railway UI (see DEPLOY_RAILWAY.md); not yet confirmed on Railway itself |
 | 0.3 File storage | 🟡 | S3/R2 with per-tenant prefixes and signed download URLs; uploads go through the API (server computes SHA-256) rather than signed upload URLs; Postgres fallback when no bucket |
 | 0.4 Backups and restore | 🟡 | Nightly pg_dump to bucket with 35-day retention (`nightly` cron); restore procedure documented; restore not yet tested on staging |
 | 0.5 Monitoring and errors | 🟡 | JSON logs with request_id and user_id; Sentry not wired (needs the account: open input) |
-| 0.6 Security baseline | 🟡 | HTTPS (Railway), short-lived JWT + refresh, lockout after 5 failures, CORS restricted, vulnerability scans in CI, secrets in variables. No separate rate limiter beyond lockout |
+| 0.6 Security baseline | 🟡 | API refuses to start on Railway with a missing or short `JWT_SECRET`; HTTPS (Railway), short-lived JWT + refresh, lockout after 5 failures, CORS restricted, vulnerability scans in CI, secrets in variables. No separate rate limiter beyond lockout |
 
 ## Epic 1: Identity, tenancy and permissions
 | Story | Status | Note |
