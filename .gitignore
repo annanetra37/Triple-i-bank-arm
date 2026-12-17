@@ -9,3 +9,4 @@ node_modules/
 web/dist/
 .pytest_cache/
 .ruff_cache/
+web/tsconfig.tsbuildinfo

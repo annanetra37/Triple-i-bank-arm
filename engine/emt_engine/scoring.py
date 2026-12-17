@@ -101,7 +101,7 @@ def score_row(row: dict, params: dict) -> dict:
     score = _r(l_chosen * m) if (l_chosen is not None and m is not None) else None
     th = params["thresholds"]["high_score"]
     material_in = [
-        h for h in HORIZONS if l_by_h[h] is not None and m is not None and l_by_h[h] * m >= th - 1e-9
+        h for h, lh in l_by_h.items() if lh is not None and m is not None and lh * m >= th - 1e-9
     ]
     return {
         "likelihood": l_by_h,

@@ -203,6 +203,8 @@ def _before_flush(session: Session, flush_context, instances):  # noqa: C901
     for obj in list(session.new):
         if isinstance(obj, AuditEvent) or not getattr(obj, "__audit__", False):
             continue
+        if getattr(obj, "id", "missing") is None:
+            obj.id = uuid.uuid4()  # assign now so the create event records the real id
         if hasattr(obj, "created_by") and obj.created_by is None:
             obj.created_by = ctx.user_id
             obj.updated_by = ctx.user_id

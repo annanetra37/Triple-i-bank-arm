@@ -184,3 +184,13 @@ def test_loanbook(client, admin):
     rules = {e["rule"] for e in ds["exceptions"]}
     assert {"Balance sign reversed", "Duplicate contract ID", "Missing NACE code"} <= rules
     assert ds["tables"]["reconciliation"]["within_tolerance"] is True
+
+
+def test_create_event_has_object_id(client, admin):
+    eng = demo_engagement(client, admin)
+    c = client.post(f"/engagements/{eng['id']}/candidates", json={"name": "Audit probe", "side": "Risk"}, headers=admin).json()
+    hist = client.get(f"/audit/history/{c['id']}", headers=admin).json()
+    assert any(e["action"] == "create" for e in hist)
+    rows = client.get(f"/engagements/{eng['id']}/rows", headers=admin).json()["rows"]
+    probe = next(r for r in rows if r["candidate_id"] == c["id"])
+    assert any(e["action"] == "create" for e in client.get(f"/audit/history/{probe['id']}", headers=admin).json())
