@@ -31,3 +31,10 @@ def test_short_jwt_secret_refused_when_deployed(on_railway):
     with pytest.raises(ValueError, match="JWT_SECRET is too short"):
         Settings(database_url=DB, jwt_secret="too-short")
     assert Settings(database_url=DB, jwt_secret="x" * 40)
+
+
+def test_railway_with_empty_database_url_explains_the_reference(monkeypatch):
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_NAME", "production")
+    monkeypatch.setenv("DATABASE_URL", "")
+    with pytest.raises(ValueError, match="names a service that does not exist"):
+        Settings(_env_file=None)

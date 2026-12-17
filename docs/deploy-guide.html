@@ -211,7 +211,14 @@ INFO:emt.seed:Created library DEMO-2026.1</pre>
       <summary>API stops on start: “DATABASE_URL is not set” (or a log ending in input_value={})</summary>
       <div class="in"><p>No database address reached the service. <code>input_value={}</code> means <b>no</b> variables reached it at all. Open the <b>api</b> service → <span class="click">Variables</span> → <span class="click">New Variable</span>:</p>
         <div class="val"><code>DATABASE_URL</code> = <code>${{Postgres.DATABASE_URL}}</code><button class="copy" data-copy="${{Postgres.DATABASE_URL}}">Copy</button></div>
-        <p>If your database service has another name, use it instead of <code>Postgres</code>. Add the other step 4 variables to the same service, then redeploy.</p></div>
+        <p>If your database service has another name, use it instead of <code>Postgres</code>. Add the other step 4 variables to the same service.</p>
+        <p><b>Still failing? Check these four things:</b></p>
+        <ol>
+          <li><b>Is there a database?</b> The project canvas must show a Postgres box. If not: <span class="click">+ Create</span> → <span class="click">Database</span> → <span class="click">PostgreSQL</span>.</li>
+          <li><b>Right service?</b> The crashing service is the one whose logs you are reading. Add the variable there: api, worker and nightly each need their own <code>DATABASE_URL</code>.</li>
+          <li><b>Applied?</b> Railway keeps variable changes waiting until you apply them: click the purple <span class="click">Deploy</span> button at the top of the canvas (it says how many changes are waiting).</li>
+          <li><b>Resolved?</b> In <span class="click">Variables</span>, click the eye icon next to <code>DATABASE_URL</code>: it must show an address starting with <code>postgresql://</code>. If it is empty, the name inside <code>${{…}}</code> does not match your database service.</li>
+        </ol></div>
     </details>
     <details>
       <summary>“JWT_SECRET must be set…” or “JWT_SECRET is too short”</summary>
