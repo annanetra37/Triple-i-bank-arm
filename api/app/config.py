@@ -4,15 +4,22 @@ from functools import lru_cache
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-DEFAULT_JWT_SECRET = "change-me-in-railway"
+DEV_JWT_SECRET = "dev-only-secret-not-for-deployment"
+DEFAULT_DATABASE_URL = "postgresql+psycopg://emt:emt@localhost:5432/emt"
+
+
+def running_on_railway() -> bool:
+    return bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME") or os.environ.get("RAILWAY_PROJECT_ID"))
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+psycopg://emt:emt@localhost:5432/emt"
+    database_url: str = DEFAULT_DATABASE_URL
     redis_url: str | None = None
-    jwt_secret: str = DEFAULT_JWT_SECRET
+    # Optional. When unset on a deployment, a random secret is generated once and kept in the
+    # database (table app_secrets), so api and worker share it. See security.jwt_secret().
+    jwt_secret: str | None = None
     access_token_minutes: int = 30
     refresh_token_days: int = 7
     cors_origins: str = "http://localhost:5173"
@@ -29,12 +36,24 @@ class Settings(BaseSettings):
     lockout_minutes: int = 15
     environment: str = "development"
 
+    @property
+    def deployed(self) -> bool:
+        return self.environment != "development" or running_on_railway()
+
     @model_validator(mode="after")
-    def _secret_is_set_outside_development(self) -> "Settings":
-        # Railway sets RAILWAY_ENVIRONMENT_NAME on every deployment, so a forgotten ENVIRONMENT still counts.
-        deployed = self.environment != "development" or bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME"))
-        if deployed and (self.jwt_secret == DEFAULT_JWT_SECRET or len(self.jwt_secret) < 32):
-            raise ValueError("JWT_SECRET must be set to a random string of at least 32 characters")
+    def _check_deployment_settings(self) -> "Settings":
+        if not self.deployed:
+            return self
+        if self.database_url == DEFAULT_DATABASE_URL:
+            raise ValueError(
+                "DATABASE_URL is not set. In Railway open this service -> Variables -> New Variable: "
+                "DATABASE_URL = ${{Postgres.DATABASE_URL}} (use your Postgres service's name), then redeploy."
+            )
+        if self.jwt_secret is not None and len(self.jwt_secret.strip()) < 32:
+            raise ValueError(
+                "JWT_SECRET is too short. Use a random string of at least 32 characters, "
+                "or delete the variable and the app will generate and store one itself."
+            )
         return self
 
     @property
