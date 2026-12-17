@@ -1,0 +1,79 @@
+"""Passwords, tokens, two-factor and the role/permission matrix (backlog 0.4, Epic 1)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import bcrypt
+import jwt
+import pyotp
+
+from .config import get_settings
+from .models import BANK_ROLES, User
+
+
+def hash_password(pw: str) -> str:
+    return bcrypt.hashpw(pw.encode("utf-8")[:72], bcrypt.gensalt()).decode()
+
+
+def verify_password(pw: str, hashed: str) -> bool:
+    try:
+        return bcrypt.checkpw(pw.encode("utf-8")[:72], hashed.encode())
+    except ValueError:
+        return False
+
+
+def make_token(user_id: uuid.UUID, kind: str = "access") -> str:
+    s = get_settings()
+    delta = timedelta(minutes=s.access_token_minutes) if kind == "access" else timedelta(days=s.refresh_token_days)
+    now = datetime.now(timezone.utc)
+    return jwt.encode({"sub": str(user_id), "typ": kind, "iat": now, "exp": now + delta}, s.jwt_secret, algorithm="HS256")
+
+
+def decode_token(token: str, kind: str = "access") -> uuid.UUID:
+    data = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])
+    if data.get("typ") != kind:
+        raise jwt.InvalidTokenError("wrong token type")
+    return uuid.UUID(data["sub"])
+
+
+def new_totp_secret() -> str:
+    return pyotp.random_base32()
+
+
+def verify_totp(secret: str, code: str) -> bool:
+    return pyotp.TOTP(secret).verify(code, valid_window=1)
+
+
+# Permission matrix (0.4). Value: set of roles; bank roles are limited to their own bank.
+PERMISSIONS: dict[str, set[str]] = {
+    "manage_users": {"admin"},
+    "edit_library": {"library_admin"},
+    "create_engagement": {"admin", "lead_reviewer"},
+    "edit_inputs": {"lead_reviewer", "consultant"},
+    "upload_documents": {"lead_reviewer", "consultant", "bank_coordinator"},
+    "run_engine": {"lead_reviewer", "consultant"},
+    "approve_steps": {"lead_reviewer"},
+    "record_decisions": {"lead_reviewer", "consultant", "bank_risk_owner"},
+    "export": {"lead_reviewer"},
+    "view_results": {"admin", "lead_reviewer", "consultant", "bank_coordinator", "bank_risk_owner", "auditor", "library_admin"},
+    "view_audit": {"admin", "lead_reviewer", "consultant", "auditor"},
+    "view_library": {"admin", "library_admin", "lead_reviewer", "consultant", "auditor"},
+}
+# Roles that only see engagements they are members of (US-1.4)
+MEMBER_SCOPED = {"consultant", "lead_reviewer"}
+REQUIRES_2FA = {"admin", "lead_reviewer"}
+
+
+def role_names(user: User) -> set[str]:
+    return {r.role for r in user.roles if r.archived_at is None}
+
+
+def bank_tenants(user: User) -> set[uuid.UUID]:
+    return {r.tenant_id for r in user.roles if r.role in BANK_ROLES and r.tenant_id and r.archived_at is None}
+
+
+def is_bank_user(user: User) -> bool:
+    roles = role_names(user)
+    return bool(roles) and roles <= BANK_ROLES

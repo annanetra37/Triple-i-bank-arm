@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+.env
+storage/
+node_modules/
+web/dist/
+.pytest_cache/
+.ruff_cache/
+web/tsconfig.tsbuildinfo

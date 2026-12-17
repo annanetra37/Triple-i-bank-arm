@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMT user guide</title>
+<meta name="claude:search" content="Interactive user guide for the ESG Materiality Toolkit, a web app for IFRS S1/S2 materiality assessments at banks. Click through the 14-step workflow map, try a live scoring calculator for likelihood, magnitude and rating, see what each role can do, and follow how-to walkthroughs. Includes a searchable glossary and a quality-check reference, styled like a product help centre.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1513);--ink:light-dark(#16201d,#e7efec);--muted:light-dark(#56635e,#9fb0aa);
+--brand:light-dark(#1f4e46,#2f7a6c);--deep:#163a34;--soft:light-dark(#e6f0ec,#17302a);--line:light-dark(#dbe3df,#26392f);
+--panel:light-dark(#f5f8f6,#131f1b);--high:light-dark(#b42318,#ff7b6e);--med:light-dark(#b54708,#ffb067);--low:light-dark(#2f6b55,#7fd3b0);--acc:#f2b705}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 8px}
+h3{font-size:18px;margin:18px 0 6px}
+p{max-width:70ch}
+a{color:var(--brand)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{color:var(--muted);font-size:17px;margin:0 0 18px}
+.small{font-size:13.5px;color:var(--muted)}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);padding:8px 12px;border-radius:999px;font-size:14px;font-weight:500}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--soft)}
+.hero{background:var(--deep);color:#eaf4f0}
+.hero .lead{color:#bcd5cc}
+.hero a{color:#bfe9d8}
+.map{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}
+.phases{display:grid;gap:10px}
+.phase{background:rgba(255,255,255,.06);border-radius:12px;padding:10px}
+.phase b{display:block;font-size:13px;color:#9fc9ba;margin:0 0 8px 4px;font-weight:600}
+.steps{display:flex;flex-wrap:wrap;gap:8px}
+.st{font:inherit;font-size:14px;color:#eaf4f0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:9px 12px;min-height:44px;cursor:pointer;text-align:left;display:flex;gap:8px;align-items:center}
+.st span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.14);font-size:12px;font-weight:700;flex:none}
+.st:hover{background:rgba(255,255,255,.16)}
+.st[aria-pressed=true]{background:var(--acc);color:#1d1a05;border-color:var(--acc)}
+.st[aria-pressed=true] span{background:rgba(0,0,0,.14)}
+.st:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.detail{background:#fff;color:#16201d;border-radius:14px;padding:20px 22px;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+:root[data-theme=dark] .detail{background:#f3f7f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .detail{background:#f3f7f5}}
+.detail h3{margin:0 0 4px;font-size:22px}
+.detail .where{font-size:13.5px;color:#56635e;margin-bottom:10px}
+.detail ol{padding-left:20px;margin:8px 0}
+.detail li{margin:4px 0}
+.detail .note{background:#e6f0ec;color:#1f4e46;border-radius:8px;padding:8px 12px;font-size:14px;margin-top:10px}
+.pill{display:inline-block;font-size:12.5px;padding:2px 9px;border-radius:999px;background:var(--soft);color:var(--brand);font-weight:600;margin:2px 4px 2px 0}
+.detail .pill{background:#e6f0ec;color:#1f4e46}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+select,input[type=search]{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{font:inherit;font-size:15px;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin:6px 0}
+.frow .nm{font-size:14.5px}
+.frow .nm small{color:var(--muted);display:block;font-size:13px}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:12px 0}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi .l{font-size:13px;color:var(--muted)}
+.rate{display:inline-block;padding:2px 12px;border-radius:999px;font-weight:700;font-size:15px}
+.rate.High{background:color-mix(in srgb,var(--high) 16%,transparent);color:var(--high)}
+.rate.Medium{background:color-mix(in srgb,var(--med) 18%,transparent);color:var(--med)}
+.rate.Low{background:color-mix(in srgb,var(--low) 18%,transparent);color:var(--low)}
+.why{font-size:14px;background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:8px}
+svg text{font-family:Inter,system-ui,sans-serif}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 14px}
+.tabs button{font:inherit;font-size:14.5px;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.howto ol{padding-left:22px}
+.howto li{margin:6px 0}
+.howto .tip{border-left:4px solid var(--acc);background:var(--panel);padding:10px 14px;border-radius:0 10px 10px 0;margin-top:12px;font-size:15px}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;margin-top:12px}
+.can{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:14.5px}
+.can i{font-style:normal;font-weight:700;flex:none;width:20px;text-align:center}
+.can.no{opacity:.45}
+.can.yes i{color:var(--low)}
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px;margin-top:12px}
+.gl div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.gl b{display:block;margin-bottom:2px}
+.gl span{font-size:15px;color:var(--muted)}
+.scrollx{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13.5px;color:var(--muted);font-weight:600}
+.sev{font-weight:700;font-size:13px}
+.sev.e{color:var(--high)}.sev.w{color:var(--med)}
+.l2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+footer{background:var(--deep);color:#bcd5cc;font-size:14px}
+footer a{color:#bfe9d8}
+@media (max-width:860px){.map{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:no-preference){.st,.seg button,.tabs button{transition:background .15s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="scroll" aria-label="Sections">
+  <a href="#workflow">Workflow</a><a href="#scoring">Scoring calculator</a><a href="#evidence">Layer 2 strength</a><a href="#howto">How-tos</a><a href="#roles">Roles</a><a href="#traceability">Traceability rules</a><a href="#checks">Quality checks</a><a href="#glossary">Glossary</a>
+</nav>
+
+<section class="band hero" id="workflow">
+  <div class="wrap">
+    <h1>ESG Materiality Toolkit: user guide</h1>
+    <p class="lead">One engagement per bank per year takes you from documents to a defensible IFRS S1/S2 materiality result. Every number is traceable and every judgement is explained. Click a step to see what it is for and how to do it.</p>
+    <div class="map">
+      <div class="phases" id="phases"></div>
+      <article class="detail" id="detail" aria-live="polite"></article>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="scoring">
+  <div class="wrap">
+    <h2>How a row is scored: try it</h2>
+    <p class="lead">Set the factors as you would on the Scoring screen. The numbers below use the same rules as the engine, with the default (placeholder) weights of the demo library. Your library's weights may differ.</p>
+    <div class="grid2">
+      <div class="card">
+        <label for="side">Row side</label>
+        <div class="seg" id="side"></div>
+        <label for="basis">Event basis</label>
+        <select id="basis"><option value="forward">Forward-looking only</option><option value="historical_forward">Historical + forward-looking</option></select>
+        <h3>Likelihood factors (1–5)</h3>
+        <div id="lf"></div>
+        <h3>Magnitude dimensions (1–5, or blank)</h3>
+        <div id="mf"></div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="out" id="out"></div>
+          <div id="verdict"></div>
+          <div class="why" id="why"></div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <b>Where the row lands on the materiality matrix</b>
+          <svg id="mx" width="100%" height="320" role="img" aria-label="Materiality matrix showing the row's position"></svg>
+          <p class="small">Dashed curves: score 12 (High) and score 8 (Medium). Circles are risks, diamonds are opportunities.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="evidence" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>Layer 2: how evidence strength is decided</h2>
+    <p class="lead">Each topic that passes Layer 1 gets five signals scored 0, 1 or 2 from the bank's own documents. Any score above 0 needs a citation first.</p>
+    <div class="l2" id="sig"></div>
+    <div class="out" id="l2out" style="max-width:640px"></div>
+    <p class="small">Strong: total ≥ 7 with at least three signals at 2 · Moderate: total ≥ 5 · Weak: otherwise. Strong suggests Keep, Moderate suggests Tentative, Weak suggests Drop. A different verdict needs a reason. The critical-topic rule can lift one signal from 0 to 1, with a written reason, and is badged on every screen.</p>
+  </div>
+</section>
+
+<section class="band howto" id="howto">
+  <div class="wrap">
+    <h2>How-tos</h2>
+    <p class="lead">Short recipes for the jobs you will do most. Pick one.</p>
+    <div class="tabs" id="htabs" role="tablist"></div>
+    <div class="card" id="hbody"></div>
+  </div>
+</section>
+
+<section class="band" id="roles" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>Who can do what</h2>
+    <p class="lead">Permissions are enforced by the server, not just hidden in the screen. Bank users only ever see their own bank, and only results a lead reviewer has released.</p>
+    <label for="role">Choose a role</label>
+    <select id="role" style="max-width:420px"></select>
+    <div class="roles" id="rolegrid"></div>
+  </div>
+</section>
+
+<section class="band" id="traceability">
+  <div class="wrap">
+    <h2>Traceability: the six rules behind every screen</h2>
+    <div class="grid2" id="rules"></div>
+  </div>
+</section>
+
+<section class="band" id="checks" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>Quality checks and how to fix them</h2>
+    <p class="lead">Run them from Quality checks. Errors block client exports; a lead reviewer can accept a warning with a reason.</p>
+    <div class="scrollx"><table class="stack"><thead><tr><th>Code</th><th>Severity</th><th>What it means</th><th>How to fix</th></tr></thead><tbody id="qrows"></tbody></table></div>
+  </div>
+</section>
+
+<section class="band" id="glossary">
+  <div class="wrap">
+    <h2>Glossary: what is what</h2>
+    <label for="q">Search terms</label>
+    <input type="search" id="q" placeholder="e.g. lineage, horizon, candidate" style="max-width:420px">
+    <div class="gl" id="gl"></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Toolkit version 0.1 · this guide ships with the app at <code>/guide.html</code>. The demo library and the "Demo Bank" engagement are illustrative; real engagements use the library imported from the V15 workbook.</p>
+    <p>Administrators: deployment on Railway is described in <code>docs/DEPLOY_RAILWAY.md</code> in the repository.</p>
+  </div>
+</footer>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------------- workflow map ---------------- */
+const STEPS = [
+  {n:0, ph:"Set up", t:"Profile and horizons", where:"Engagement → Profile and horizons",
+   what:"Enter the bank's key facts once (PBT, equity, gross loans, segments, perimeter) with a source for each, and set the short, medium and long-term horizons linked to the bank's planning cycle (IFRS S1 ¶30).",
+   how:["Open the engagement and choose Profile and horizons.","Fill each figure in AMD and its source (e.g. D01 p.45).","Check the financial anchors table: the AMD thresholds for financial magnitude 1–5 are computed from PBT.","Set horizons (default ≤1 / 1–5 / >5 years) and describe each one's link to planning."],
+   note:"Changing horizons after the first engine run needs a reason and warns that scores may need review."},
+  {n:1, ph:"Set up", t:"Documents and requests", where:"Engagement → Documents",
+   what:"One register for every document: requested, received and cited. The standard request list is loaded when the engagement is created.",
+   how:["Use the Open requests view and export it to Excel for the kick-off letter.","Set owner, priority and due date per item.","Upload files on the item (Files tab). Each upload is a new version with its SHA-256 hash.","Bank coordinators do the same from their own login (bank portal) and can mark an item Not available with a comment."],
+   note:"Rows linked to still-open requests show as provisional, so you know which ratings may still move."},
+  {n:2, ph:"Set up", t:"Loan book", where:"Engagement → Loan book",
+   what:"Upload the contract-level extract and get standard tables: sector, CBA ESG score, segment, region, funding source, maturity buckets and top-10/20 concentration.",
+   how:["Choose the CSV or Excel file: the app reads the headers and suggests a column mapping (saved per bank for next year).","Set the 'as of' date and the financial-statement total for reconciliation.","Process: you get an immutable dataset version plus a cleaning exceptions list (sign reversals, duplicates, missing NACE or location)."],
+   note:"If the loan book differs from the financial statements beyond tolerance, write an explanation: step 2 cannot be approved without it (Q09)."},
+  {n:3, ph:"Screen", t:"Value chain", where:"Layers 1–3 → Layer 1 (nodes)",
+   what:"Record for each topic which value-chain nodes it touches: upstream U1–U8, core C1–C10, downstream D1–D11.",
+   how:["Open a topic and fill the Nodes field in the Layer 1 tab."], note:"A structured value-chain map screen is planned; nodes are text for now."},
+  {n:4, ph:"Screen", t:"Layer 1 screening", where:"Layers 1–3 → Layer 1 tab",
+   what:"Decide for every universe topic whether it is relevant to this bank: Pass, Pass – conditional or Filter out. Enabler and Core topics are preset by the library and locked.",
+   how:["Click a topic to open it.","Choose the result and record nodes, risk channel, opportunity channel and horizon.","Filter out needs a rationale."], note:"Topics that pass go to Layer 2."},
+  {n:5, ph:"Screen", t:"Layer 2 bank evidence", where:"Layers 1–3 → Layer 2 tab",
+   what:"Score the bank's own evidence on five signals (0/1/2). The app computes total and strength and suggests a verdict.",
+   how:["First add a citation to the signal (document version + page).","Then click 0, 1 or 2.","Set the verdict: Keep, Merge (with a target), Drop or Tentative. A verdict different from the suggestion asks for a reason."],
+   note:"Try the Layer 2 calculator further down this page."},
+  {n:6, ph:"Screen", t:"Layer 3 peers", where:"Peers, then Layers 1–3 → Layer 3 tab",
+   what:"Benchmark against 4–6 peer banks. Peers at 2 and peers at ≥1 are counted per topic and the outcome and final role (Lead, Sub-topic, Not material, Enabler, Core) follow from the rules.",
+   how:["On Peers, select each peer with a reason.","On the Layer 3 tab, review outcome and final role.","Override only with a reason code (R1–R6) and text."], note:"Peer quotes and pages are visible by clicking a peer's name."},
+  {n:7, ph:"Assess", t:"Grouping", where:"Engagement → Grouping",
+   what:"Put every lead topic into exactly one candidate (T01, T02…), citing a grouping rule. A candidate marked Risk, Opportunity or Both gets one scoring row per side.",
+   how:["Create a candidate: name, side, grouping rule, 'kept apart from' note.","In the left table, pick the candidate for each lead topic."], note:"Risks and opportunities are never netted. Each opportunity row must name its source topic (Q05)."},
+  {n:8, ph:"Assess", t:"Scoring", where:"Engagement → Scoring",
+   what:"For each row choose occurrence per horizon, reach, business lines, own operations, momentum and the five magnitude dimensions. A live preview shows L per horizon, M, the score and the rating.",
+   how:["Pick a row on the left.","Click the factor values; anchor texts and the AMD bands appear next to each choice.","Write the event description and rationale using placeholders, never typed numbers.","Cite the evidence in the Evidence tab."], note:"Changing a value that already exists asks for a reason, kept in the factor's history."},
+  {n:9, ph:"Assess", t:"Engine run and checks", where:"Runs and results · Quality checks",
+   what:"Run the engine: it freezes all inputs into a snapshot and produces the official results (matrix, final list, funnel, topic journey) with a run number.",
+   how:["Click Run engine.","Open the Materiality matrix; click any marker for its lineage.","Go to Quality checks and fix every error."], note:"Results are never edited directly. Change the inputs and run again."},
+  {n:10, ph:"Validate", t:"Validation workshop", where:"Dashboard and Runs",
+   what:"Review borderline rows with the bank (see Distance to High), then release the approved run to bank users.",
+   how:["Use the Final list and Distance to High column to prepare.","Make agreed changes with reasons, then run again.","As lead reviewer, release the run: bank users see released runs only."], note:"Workshop pack and decision recording are planned for the next release."},
+  {n:11, ph:"Validate", t:"Readiness checklist", where:"Planned (P2)", what:"The 204 IFRS S1/S2 questions with suggested statuses from Layer 2 signals.", how:["Not yet available in this version."], note:""},
+  {n:12, ph:"Validate", t:"Gap register and roadmap", where:"Planned (P2)", what:"Gaps from the checklist become actions with owner and horizon Y1–Y3.", how:["Not yet available in this version."], note:""},
+  {n:13, ph:"Report", t:"Report outputs", where:"Engagement → Exports",
+   what:"Export the client workbook from a run: values only, with a cover showing version, run, hashes and check results. Every export goes in the export register.",
+   how:["Make sure Quality checks shows no errors.","Choose the run, add the recipient and export.","The file is named e.g. DEMO_Materiality_v3.xlsx; the version number increases automatically."], note:"Only a lead reviewer can export client files."},
+];
+const PH = ["Set up","Screen","Assess","Validate","Report"];
+let cur = 0;
+try { const h = location.hash.match(/^#step-(\d+)$/); if (h) cur = +h[1]; } catch (e) {}
+function drawMap() {
+  $("phases").innerHTML = PH.map((p) => `<div class="phase"><b>${p}</b><div class="steps">${STEPS.filter((s) => s.ph === p).map((s) => `<button class="st" data-n="${s.n}" aria-pressed="${s.n === cur}"><span>${s.n}</span>${esc(s.t)}</button>`).join("")}</div></div>`).join("");
+  const s = STEPS.find((x) => x.n === cur);
+  $("detail").innerHTML = `<h3>Step ${s.n}: ${esc(s.t)}</h3><div class="where">Where: ${esc(s.where)}</div><p>${esc(s.what)}</p><b>How</b><ol>${s.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}<p class="small" style="color:#56635e;margin-top:12px">Every step goes Draft → In review → Approved on the dashboard. Approved steps are read-only until a lead reviewer reopens them with a reason.</p>`;
+}
+$("phases").addEventListener("click", (e) => { const b = e.target.closest(".st"); if (!b) return; cur = +b.dataset.n; drawMap(); });
+drawMap();
+
+/* ---------------- scoring calculator (mirrors emt_engine/scoring.py) ---------------- */
+const P = {
+  lw: { risk: {occurrence:.40, reach:.20, business_lines:.15, own_operations:.10, momentum:.15},
+        opportunity: {occurrence:.35, reach:.25, business_lines:.15, own_operations:.05, momentum:.20} },
+  mw: { financial:.30, strategic:.20, regulatory:.20, operational:.15, reputational:.15 },
+  th: { high:12, med:8, medM:4.5, capOcc:3, capVal:2 },
+};
+const LF = [["historical","Historical events","used only with Historical + forward-looking"],["occurrence_short","Occurrence: short term",""],["occurrence_medium","Occurrence: medium term",""],["occurrence_long","Occurrence: long term",""],["reach","Reach","share of clients or portfolio affected"],["business_lines","Business lines","how many lines it touches"],["own_operations","Own operations","effect on the bank's own operations"],["momentum","Momentum","regulatory and market momentum"]];
+const MF = [["financial","Financial","bands in AMD from PBT on the Scoring screen"],["strategic","Strategic",""],["regulatory","Regulatory",""],["operational","Operational",""],["reputational","Reputational",""]];
+const row = { side:"risk", event_basis:"forward", historical:2, occurrence_short:3, occurrence_medium:4, occurrence_long:4, reach:4, business_lines:3, own_operations:2, momentum:4, financial:3, strategic:3, regulatory:4, operational:2, reputational:3 };
+function seg(key, blank) {
+  const opts = [1,2,3,4,5].map((v) => `<button data-k="${key}" data-v="${v}" aria-pressed="${row[key] === v}" aria-label="${key} ${v}">${v}</button>`).join("");
+  return `<div class="seg">${opts}${blank ? `<button data-k="${key}" data-v="" aria-pressed="${row[key] === null}" aria-label="${key} blank">–</button>` : ""}</div>`;
+}
+function occ(h) {
+  let o = row["occurrence_" + h];
+  if (h === "short" && row.event_basis === "historical_forward" && row.historical != null) o = Math.max(o, row.historical);
+  return o;
+}
+function L(h) {
+  const w = P.lw[row.side]; const o = occ(h);
+  let l = w.occurrence * o + w.reach * row.reach + w.business_lines * row.business_lines + w.own_operations * row.own_operations + w.momentum * row.momentum;
+  if (row.side === "opportunity" && o < P.th.capOcc) l = Math.min(l, P.th.capVal);
+  return l;
+}
+function M() {
+  let s = 0, ws = 0;
+  for (const [k] of MF) if (row[k] != null) { s += P.mw[k] * row[k]; ws += P.mw[k]; }
+  return ws ? s / ws : null;
+}
+function rating(score, m) { if (score == null) return null; return score >= P.th.high - 1e-9 ? "High" : (score >= P.th.med - 1e-9 || m >= P.th.medM - 1e-9) ? "Medium" : "Low"; }
+function calc() {
+  const Ls = { short: L("short"), medium: L("medium"), long: L("long") };
+  let ch = "short"; for (const h of ["medium","long"]) if (Ls[h] > Ls[ch] + 1e-9) ch = h;
+  const m = M(); const score = m == null ? null : Ls[ch] * m;
+  return { Ls, ch, m, score, r: rating(score, m), mat: ["short","medium","long"].filter((h) => m != null && Ls[h] * m >= 12 - 1e-9) };
+}
+const f2 = (x) => x == null ? "–" : x.toFixed(2);
+function drawCalc() {
+  $("side").innerHTML = ["risk","opportunity"].map((s) => `<button data-side="${s}" aria-pressed="${row.side === s}" style="padding:0 16px">${s === "risk" ? "Risk" : "Opportunity"}</button>`).join("");
+  $("lf").innerHTML = LF.filter(([k]) => k !== "historical" || row.event_basis === "historical_forward").map(([k, n, d]) => `<div class="frow"><div class="nm">${n} <small>weight ${k === "historical" ? "as occurrence" : Math.round(P.lw[row.side][k.startsWith("occ") ? "occurrence" : k] * 100) + "%"}${d ? " · " + d : ""}</small></div>${seg(k, false)}</div>`).join("");
+  $("mf").innerHTML = MF.map(([k, n, d]) => `<div class="frow"><div class="nm">${n} <small>weight ${Math.round(P.mw[k] * 100)}%${d ? " · " + d : ""}</small></div>${seg(k, true)}</div>`).join("");
+  const c = calc();
+  $("out").innerHTML = [["L short", f2(c.Ls.short)],["L medium", f2(c.Ls.medium)],["L long", f2(c.Ls.long)],["Magnitude", f2(c.m)],["Score (" + c.ch + ")", f2(c.score)]].map(([l, v]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  $("verdict").innerHTML = c.r ? `Rating <span class="rate ${c.r}">${c.r}</span> · material in: ${c.mat.length ? c.mat.join(", ") : "no horizon (L × M below 12)"}` : "Set at least one magnitude dimension.";
+  const w = P.lw[row.side];
+  const parts = [];
+  parts.push(`L at the ${c.ch} term = ${Math.round(w.occurrence*100)}% × occurrence ${occ(c.ch)} + ${Math.round(w.reach*100)}% × reach ${row.reach} + ${Math.round(w.business_lines*100)}% × business lines ${row.business_lines} + ${Math.round(w.own_operations*100)}% × own operations ${row.own_operations} + ${Math.round(w.momentum*100)}% × momentum ${row.momentum}`);
+  if (row.side === "opportunity" && ["short","medium","long"].some((h) => occ(h) < 3)) parts.push("Opportunity cap: where occurrence is below 3, L is capped at 2.");
+  if (row.event_basis === "historical_forward") parts.push(`Short-term occurrence uses the higher of historical (${row.historical}) and short-term occurrence (${row.occurrence_short}).`);
+  parts.push("The proposed horizon is the one with the highest L (earliest on a tie); you can override it with a reason.");
+  parts.push("Rating: High if score ≥ 12; Medium if score ≥ 8 or magnitude ≥ 4.5; Low otherwise.");
+  $("why").innerHTML = parts.map((p) => `<div>${esc(p)}</div>`).join("");
+  drawMx(c);
+}
+function drawMx(c) {
+  const svg = $("mx"); const W = svg.clientWidth || 400, H = 320, p = 40;
+  const x = (m) => p + (m - 1) / 4 * (W - p - 16), y = (l) => H - p - (l - 1) / 4 * (H - p - 12);
+  const curve = (k) => { const a = []; for (let m = 1; m <= 5.001; m += 0.05) { const l = k / m; if (l >= 1 && l <= 5) a.push(x(m).toFixed(1) + "," + y(l).toFixed(1)); } return a.join(" "); };
+  let g = "";
+  for (let v = 1; v <= 5; v++) g += `<line x1="${x(v)}" x2="${x(v)}" y1="${y(1)}" y2="${y(5)}" stroke="var(--line)"/><line x1="${x(1)}" x2="${x(5)}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${x(v)}" y="${H - p + 18}" font-size="12" text-anchor="middle" fill="var(--muted)">${v}</text><text x="${p - 10}" y="${y(v) + 4}" font-size="12" text-anchor="end" fill="var(--muted)">${v}</text>`;
+  g += `<polyline points="${curve(12)}" fill="none" stroke="var(--high)" stroke-dasharray="6 4"/><polyline points="${curve(8)}" fill="none" stroke="var(--med)" stroke-dasharray="6 4"/>`;
+  g += `<text x="${(p + W) / 2}" y="${H - 4}" font-size="12" text-anchor="middle" fill="var(--ink)">Magnitude</text>`;
+  if (c.m != null) {
+    const cx = x(c.m), cy = y(Math.max(1, Math.min(5, c.Ls[c.ch]))); const col = c.r === "High" ? "var(--high)" : c.r === "Medium" ? "var(--med)" : "var(--low)";
+    g += row.side === "opportunity" ? `<rect x="${cx - 9}" y="${cy - 9}" width="18" height="18" transform="rotate(45 ${cx} ${cy})" fill="${col}"/>` : `<circle cx="${cx}" cy="${cy}" r="10" fill="${col}"/>`;
+    g += `<text x="${cx + 14}" y="${cy + 4}" font-size="13" font-weight="600" fill="var(--ink)">${f2(c.score)}</text>`;
+  }
+  svg.innerHTML = g;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-k]");
+  if (b) { row[b.dataset.k] = b.dataset.v === "" ? null : +b.dataset.v; drawCalc(); return; }
+  const s = e.target.closest("button[data-side]");
+  if (s) { row.side = s.dataset.side; if (s.dataset.side === "opportunity") { row.regulatory = null; row.operational = null; } drawCalc(); }
+});
+$("basis").addEventListener("change", (e) => { row.event_basis = e.target.value; drawCalc(); });
+const ro = new ResizeObserver(() => drawMx(calc())); ro.observe($("mx"));
+drawCalc();
+
+/* ---------------- Layer 2 ---------------- */
+const SIG = [["s1","S1 Strategy and plans"],["s2","S2 Risk management"],["s3","S3 Exposure evidence"],["s4","S4 Governance attention"],["s5","S5 Stakeholder pressure"]];
+const sv = { s1:2, s2:2, s3:1, s4:1, s5:1 };
+function drawL2() {
+  $("sig").innerHTML = SIG.map(([k, n]) => `<div class="card" style="padding:12px"><b style="font-size:14.5px">${n}</b><div class="seg" style="margin-top:8px">${[0,1,2].map((v) => `<button data-sig="${k}" data-v="${v}" aria-pressed="${sv[k] === v}">${v}</button>`).join("")}</div></div>`).join("");
+  const vals = Object.values(sv), tot = vals.reduce((a, b) => a + b, 0), twos = vals.filter((v) => v === 2).length;
+  const st = tot >= 7 && twos >= 3 ? "Strong" : tot >= 5 ? "Moderate" : "Weak";
+  const vd = { Strong:"Keep", Moderate:"Tentative", Weak:"Drop" }[st];
+  $("l2out").innerHTML = [["Total", tot],["Signals at 2", twos],["Strength", st],["Suggested verdict", vd]].map(([l, v]) => `<div class="kpi"><div class="v" style="font-size:22px">${v}</div><div class="l">${l}</div></div>`).join("");
+}
+$("sig").addEventListener("click", (e) => { const b = e.target.closest("button[data-sig]"); if (!b) return; sv[b.dataset.sig] = +b.dataset.v; drawL2(); });
+drawL2();
+
+/* ---------------- How-tos ---------------- */
+const HOW = [
+  ["start","Start a new engagement",["Admin: Banks and users → add the bank (code and name) and invite its users. Bank coordinators and risk owners must be linked to their bank.","Lead reviewer: Engagements → New engagement. Choose the bank, financial year, a Published library version and the team.","The app creates steps 0–13, one assessment row per library topic and the standard request list.","Fill Profile and horizons (step 0) before anything else."],"Turn on two-factor authentication under your name (Account). It is mandatory for Admin and Lead reviewer."],
+  ["evidence","Request and cite evidence",["Documents → Open requests → Export open requests (Excel) and send it to the bank.","When a file arrives, open the item → Files → Upload new version. Older versions are kept.","Anywhere a signal or score needs support, use '+ cite a document': pick the document version and page, add a quote if useful.","If a newer file version is uploaded later, existing citations keep pointing to the old one and show 'newer version available'."],"Free-text sources are not accepted. That is deliberate: every source must be an exact file and page."],
+  ["reason","Change a judgement (reasons)",["Edit the field as usual (a score, verdict, horizon, Layer 1 result…).","If the field is a key judgement and already had a value, a 'Reason required' box opens.","Write a short, specific reason, for example: 'Updated after the CRO interview on 12 May; see D04 p.7'.","The reason is stored with the old and new value in the record's History tab and in the audit log."],"Entering a value into an empty field does not need a reason; changing an existing one does."],
+  ["run","Run the engine and read results",["Runs and results → Run engine. The run freezes every input into a snapshot.","Materiality matrix: circles are risks, diamonds opportunities. Hover for the numbers, click for the lineage.","Final list: sorted by score, with Distance to High (what single change would make a row High).","Funnel and Topic journey show what happened to every universe topic.","'Re-run snapshot' recomputes the stored inputs and confirms the result hash is identical."],"If you change inputs after a run, the dashboard and check Q17 tell you the run is stale. Run again."],
+  ["lineage","Defend a number (lineage)",["Open Runs and results and click a marker or a row.","The lineage panel shows the score as L × M, the likelihood per horizon, each factor's value and weight, who last changed it, when and why.","Below are the citations: document, version, page, quote and file hash.","Click a rating count (e.g. '1 High') to see the rows behind it."],"Lineage always reflects the selected run, so you can explain any past result exactly."],
+  ["export","Export to the client",["Quality checks → fix every error (export is blocked otherwise). Accept warnings only with a reason.","Exports → choose the run and recipient → Export client workbook.","The register records version, run, recipient, time, SHA-256 hash and the check results."],"Narrative text must use placeholders such as {row.score} and {row.rating}: typed numbers next to score words fail Q01."],
+  ["approve","Approve or reopen a step",["Consultant: Dashboard → step card → Send to review.","Lead reviewer: Approve. The step's records become read-only for everyone.","To change something later: Reopen (a reason is required). The reopening is recorded."],"Locking the engagement makes everything read-only; only an Admin can unlock it, with a reason."],
+  ["bank","Bank coordinator: answer requests",["Sign in with the account the consultant team created for you.","Documents shows only your bank's requests.","Open an item → Files → upload the document. Or set status Not available and explain in the comment.","Runs and results shows results only after the lead reviewer releases them."],"Everything you do is recorded, so there is no need for email back-and-forth."],
+  ["audit","Find who changed what",["Any record: open it and choose the History tab (filter by field).","Whole engagement: History (audit) in the engagement menu.","Everything: Audit log (Admin, auditors). Filter by user, action, object type and date, then Export CSV.","Admins see whether the tamper-evident hash chain verifies."],"The audit table cannot be edited or deleted, even by the database administrator account the app uses."],
+];
+let ht = "start";
+function drawHow() {
+  $("htabs").innerHTML = HOW.map(([k, t]) => `<button role="tab" data-h="${k}" aria-pressed="${k === ht}">${t}</button>`).join("");
+  const h = HOW.find((x) => x[0] === ht);
+  $("hbody").innerHTML = `<h3 style="margin-top:0">${esc(h[1])}</h3><ol>${h[2].map((s) => `<li>${esc(s)}</li>`).join("")}</ol><div class="tip">${esc(h[3])}</div>`;
+}
+$("htabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-h]"); if (!b) return; ht = b.dataset.h; drawHow(); });
+drawHow();
+
+/* ---------------- Roles ---------------- */
+const ACTIONS = [["Manage users and banks",["admin"]],["Edit the library",["library_admin"]],["Create engagements",["admin","lead_reviewer"]],["Edit engagement inputs",["lead_reviewer","consultant"]],["Upload documents, update requests",["lead_reviewer","consultant","bank_coordinator"]],["Run the engine and checks",["lead_reviewer","consultant"]],["Approve steps, release runs",["lead_reviewer"]],["Export client files",["lead_reviewer"]],["View results",["admin","lead_reviewer","consultant","bank_coordinator","bank_risk_owner","auditor"]],["View the audit log",["admin","lead_reviewer","consultant","auditor"]]];
+const ROLES = [["consultant","Consultant"],["lead_reviewer","Lead reviewer"],["admin","Admin"],["library_admin","Library admin"],["bank_coordinator","Bank coordinator"],["bank_risk_owner","Bank risk owner"],["auditor","Read-only (auditor)"]];
+const NOTE = { bank_coordinator:"own bank only; results only once released", bank_risk_owner:"own bank only; results only once released", consultant:"only engagements you are a member of" };
+$("role").innerHTML = ROLES.map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
+function drawRoles() {
+  const r = $("role").value;
+  $("rolegrid").innerHTML = ACTIONS.map(([a, rs]) => { const ok = rs.includes(r); return `<div class="can ${ok ? "yes" : "no"}"><i>${ok ? "✓" : "–"}</i><div>${esc(a)}${ok && NOTE[r] ? `<div class="small">${NOTE[r]}</div>` : ""}</div></div>`; }).join("");
+}
+$("role").addEventListener("change", drawRoles);
+drawRoles();
+
+/* ---------------- Rules ---------------- */
+const RULES = [
+  ["Nothing is deleted","Records are archived with who, when and why. Old file versions and past runs stay available."],
+  ["Every write is recorded","Each change creates an audit event per field: who, when, old → new, reason, request ID and IP. The log is append-only and hash-chained."],
+  ["Judgements need reasons","Scores, verdicts, overrides, horizon choices, status reversals and similar fields cannot be changed without a written reason."],
+  ["Approved means read-only","Approving a step locks its records. Editing again requires reopening it, with a reason, which is recorded."],
+  ["No typed numbers in text","Narrative uses placeholders like {row.score}, so text always matches the numbers. Check Q01 catches typed digits next to score words."],
+  ["Runs and exports are frozen","Each run stores its full inputs, parameters and a hash and can be reproduced exactly. Each export has an ID, a version number and a SHA-256 hash."],
+];
+$("rules").innerHTML = RULES.map(([t, d]) => `<div class="card"><b style="font-size:17px">${t}</b><p style="margin:6px 0 0">${d}</p></div>`).join("");
+
+/* ---------------- Checks ---------------- */
+const Q = [
+  ["Q01","e","Digits typed next to score words in narrative text","Replace typed numbers with placeholders: {row.score}, {row.rating}, {row.magnitude}, {pct_pbt}."],
+  ["Q02","e","A weight set does not sum to 100%","Library admin: fix the parameters in a new draft version and publish it."],
+  ["Q03","e","Topic journey totals differ from the universe","Make sure every topic has a Layer 1 result; contact support if it persists."],
+  ["Q04","e","A lead topic is in no candidate, or a candidate has no lead","Grouping: assign each lead topic to one candidate; give every candidate a lead."],
+  ["Q05","e","An opportunity row has no source topic","Scoring → the opportunity row → Source topic."],
+  ["Q06","e","A signal above 0 has no citation","Layers 1–3 → Layer 2: cite a document for that signal, or set it to 0."],
+  ["Q07","e","Critical-topic rule applied without a reason","Write the reason on the topic's Layer 2 tab."],
+  ["Q09","w","Loan book does not reconcile to the financial statements","Loan book: explain the difference (blocks step 2 approval)."],
+  ["Q10","w","Unclassified NACE share above 5%","Ask the bank for missing NACE codes and upload a new dataset version."],
+  ["Q11","e","A citation points to an archived document","Re-cite the current document, or restore it."],
+  ["Q12","e","A funding source is allocated to more than one opportunity row","Keep each funding source on one opportunity row only."],
+  ["Q13","w","A provisional row has no open item or reason","Add the provisional reason or link the open request."],
+  ["Q17","w","The latest run is older than the latest input change","Run the engine again."],
+];
+$("qrows").innerHTML = Q.map(([c, s, m, f]) => `<tr><td><b>${c}</b></td><td><span class="sev ${s}">${s === "e" ? "Error" : "Warning"}</span></td><td>${m}</td><td>${f}</td></tr>`).join("");
+
+/* ---------------- Glossary ---------------- */
+const G = [
+  ["Engagement","One bank, one financial year, one pinned library version. Moves Setup → In progress → In review → Validated → Locked."],
+  ["Library version","Shared content (topics, requirements, weights, peers, request list). Published versions never change; engagements are pinned to one."],
+  ["Topic universe","All candidate sustainability topics in the library. Enablers (governance basics) and Core topics are preset and always kept."],
+  ["Layer 1","Screening of each topic against the bank's value chain: Pass, Pass – conditional or Filter out."],
+  ["Value-chain nodes","Where a topic touches the bank: upstream U1–U8, core C1–C10, downstream D1–D11."],
+  ["Layer 2 signals (S1–S5)","Five 0/1/2 scores of the bank's own evidence. Each score above 0 needs a citation."],
+  ["Strength","From the signals: Strong, Moderate or Weak. It suggests the verdict."],
+  ["Verdict","Keep, Merge (into another topic), Drop or Tentative. A verdict other than the suggestion needs a reason."],
+  ["Critical-topic rule","Lifts one signal from 0 to 1 for a topic judged critical. Requires a reason; badged everywhere."],
+  ["Layer 3","Peer benchmarking: how many selected peers score the topic 2, and at least 1. Sets the outcome and final role."],
+  ["Final role","Lead, Sub-topic, Not material, Enabler or Core. Lead topics go into candidates."],
+  ["Candidate (T01…)","A group of lead topics scored together, with a grouping rule R1–R6. Can be Risk, Opportunity or Both."],
+  ["Scoring row","One row per candidate side (T01-R, T01-O). Risks and opportunities are never netted."],
+  ["Likelihood (L)","Weighted sum of occurrence, reach, business lines, own operations and momentum, per horizon."],
+  ["Magnitude (M)","Weighted average of the non-blank financial, strategic, regulatory, operational and reputational scores."],
+  ["Score","L at the chosen horizon × M. High ≥ 12; Medium ≥ 8 or M ≥ 4.5; Low otherwise."],
+  ["Horizon","Short, medium or long term, defined per engagement and linked to planning (IFRS S1 ¶30)."],
+  ["Material in","The horizons where L × M reaches 12."],
+  ["Distance to High","The single one-step change that would make a row High: where the workshop should focus."],
+  ["Provisional","A row whose rating may still change: marked by hand with a reason, or automatically while linked requests are open."],
+  ["Citation","An exact source: document version + page (+ quote). Free-text sources are not allowed."],
+  ["Run","One engine execution on a frozen input snapshot, with run number, hashes and checks. Results are never edited by hand."],
+  ["Lineage","The trail behind a number: inputs, weights, who changed each factor and why, and the cited pages."],
+  ["Release","A lead reviewer makes a run visible to bank users."],
+  ["Quality checks","Automatic consistency tests (Q01–Q17). Errors block exports."],
+  ["Export register","The list of every file sent to the client: version, run, recipient, hash, checks."],
+  ["Audit log","Permanent, append-only record of every action, linked by a hash chain so tampering is detectable."],
+  ["Dataset version","An immutable upload of the loan book with its file hash, row count, total and mapping."],
+  ["Reason","A short written explanation required to change a key judgement; stored with the change."],
+];
+function drawG() {
+  const q = $("q").value.trim().toLowerCase();
+  const list = G.filter(([t, d]) => !q || (t + " " + d).toLowerCase().includes(q));
+  $("gl").innerHTML = list.length ? list.map(([t, d]) => `<div><b>${esc(t)}</b><span>${esc(d)}</span></div>`).join("") : `<p class="small">No term matches.</p>`;
+}
+$("q").addEventListener("input", drawG);
+drawG();
+}
+</script>
+</body>
+</html>
