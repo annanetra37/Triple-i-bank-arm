@@ -9,8 +9,37 @@ import bcrypt
 import jwt
 import pyotp
 
-from .config import get_settings
+from .config import DEV_JWT_SECRET, get_settings
 from .models import BANK_ROLES, User
+
+_jwt_secret: str | None = None
+
+
+def jwt_secret() -> str:
+    """JWT_SECRET if set; else, on a deployment, a random secret generated once and stored in the
+    database (shared by api and worker, survives restarts); else a fixed development secret."""
+    global _jwt_secret
+    if _jwt_secret:
+        return _jwt_secret
+    s = get_settings()
+    if s.jwt_secret:
+        _jwt_secret = s.jwt_secret.strip()
+    elif not s.deployed:
+        _jwt_secret = DEV_JWT_SECRET
+    else:
+        import secrets
+
+        from sqlalchemy import text
+
+        from .db import engine
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO app_secrets (name, value, created_at) VALUES ('jwt_secret', :v, now()) "
+                     "ON CONFLICT (name) DO NOTHING"),
+                {"v": secrets.token_urlsafe(64)},
+            )
+            _jwt_secret = conn.execute(text("SELECT value FROM app_secrets WHERE name = 'jwt_secret'")).scalar_one()
+    return _jwt_secret
 
 
 def hash_password(pw: str) -> str:
@@ -28,11 +57,11 @@ def make_token(user_id: uuid.UUID, kind: str = "access") -> str:
     s = get_settings()
     delta = timedelta(minutes=s.access_token_minutes) if kind == "access" else timedelta(days=s.refresh_token_days)
     now = datetime.now(timezone.utc)
-    return jwt.encode({"sub": str(user_id), "typ": kind, "iat": now, "exp": now + delta}, s.jwt_secret, algorithm="HS256")
+    return jwt.encode({"sub": str(user_id), "typ": kind, "iat": now, "exp": now + delta}, jwt_secret(), algorithm="HS256")
 
 
 def decode_token(token: str, kind: str = "access") -> uuid.UUID:
-    data = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])
+    data = jwt.decode(token, jwt_secret(), algorithms=["HS256"])
     if data.get("typ") != kind:
         raise jwt.InvalidTokenError("wrong token type")
     return uuid.UUID(data["sub"])

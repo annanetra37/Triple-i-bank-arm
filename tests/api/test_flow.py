@@ -194,3 +194,19 @@ def test_create_event_has_object_id(client, admin):
     rows = client.get(f"/engagements/{eng['id']}/rows", headers=admin).json()["rows"]
     probe = next(r for r in rows if r["candidate_id"] == c["id"])
     assert any(e["action"] == "create" for e in client.get(f"/audit/history/{probe['id']}", headers=admin).json())
+
+
+def test_generated_jwt_secret_is_stored_once_and_reused(client, monkeypatch):
+    from app import security
+    from app.config import Settings, get_settings
+    from app.db import engine
+    from sqlalchemy import text
+
+    deployed = Settings(environment="production", database_url=get_settings().database_url, jwt_secret=None)
+    monkeypatch.setattr(security, "get_settings", lambda: deployed)
+    monkeypatch.setattr(security, "_jwt_secret", None)
+    first = security.jwt_secret()
+    monkeypatch.setattr(security, "_jwt_secret", None)  # as after a restart, or in the worker
+    assert security.jwt_secret() == first and len(first) >= 64
+    with engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM app_secrets")).scalar_one() == 1

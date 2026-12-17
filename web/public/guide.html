@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Triple I · ESG Materiality Toolkit · Guide and map</title>
 <link rel="icon" type="image/svg+xml" href="brand/favicon.svg">
-<meta name="claude:search" content="Interactive user guide for the ESG Materiality Toolkit, a web app for IFRS S1/S2 materiality assessments at banks. Click through the 14-step workflow map, try a live scoring calculator for likelihood, magnitude and rating, see what each role can do, and follow how-to walkthroughs. Includes a searchable glossary and a quality-check reference, styled like a product help centre.">
 <script src="journey.js"></script>
 <script src="config.js" onerror="void 0"></script>
 <style>
@@ -122,12 +121,54 @@ footer a{color:#bfe8b4}
 .ui .dot{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;border:2px solid var(--line);font-size:12px;font-weight:700;color:var(--muted)}
 .ui .dot.d{background:#003700;border-color:#003700;color:#fff}.ui .dot.c{border-color:#003700;color:#003700;box-shadow:0 0 0 3px var(--acc)}
 .ui .ip{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--brand);color:var(--brand);display:inline-grid;place-items:center;font:italic 700 12px Georgia,serif}
+.print-only{display:none}
+@media print{
+  @page{size:A4;margin:14mm 13mm 16mm}
+  :root{color-scheme:light!important}
+  html,body{background:#fff!important;color:#132013!important;font-size:11pt;line-height:1.45}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-only{display:block}
+  .no-print,nav.scroll,#toapp,#phases,#detail,#htabs,#hbody,#role,label[for=role],#rolegrid,#q,.map,#sig .seg{display:none!important}
+  .band{padding:0 0 8mm;background:#fff!important;color:#132013!important}
+  .band+.band{break-before:auto}
+  .hero{background:#fff!important;color:#132013!important}
+  .hero h1{color:#003700;font-size:30pt}.hero .lead{color:#3f4d3f!important}
+  .topbar{border-radius:0;margin-bottom:8mm}
+  h1,h2,h3,h4{break-after:avoid;page-break-after:avoid;color:#003700}
+  h2{font-size:18pt;margin-top:4mm}
+  p,li{orphans:3;widows:3}
+  .card,.kpi,.ps,.can,.gl div,tr,.ui .card,.grid2>*,.roles>*{break-inside:avoid;page-break-inside:avoid}
+  .grid2,.ui{display:block}.grid2>*,.ui .card{margin-bottom:4mm}
+  .card{background:#f5f8f3!important;border:1px solid #dbe3d7!important}
+  .ps{border:1px solid #dbe3d7;border-left:4px solid #003700;border-radius:8px;padding:4mm 5mm;margin:0 0 4mm}
+  .ps .hd{display:flex;gap:3mm;align-items:baseline;flex-wrap:wrap}
+  .ps .no{background:#003700;color:#fff;border-radius:50%;width:8mm;height:8mm;display:inline-grid;place-items:center;font-weight:800;flex:none}
+  .ps h3{margin:0;font-size:13pt}.ps .ph{color:#1d6b2c;font-size:9pt;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+  .ps h4{font-size:8.5pt;text-transform:uppercase;letter-spacing:.08em;color:#1d6b2c;margin:3mm 0 1mm}
+  .ps p,.ps li{font-size:10pt;margin:1mm 0}.ps ol,.ps ul{margin:0;padding-left:6mm}
+  .ps .done{background:#e5f3e2;border-radius:6px;padding:2mm 3mm;font-size:10pt}
+  .ps .nt{background:#eaf3e7;border-radius:6px;padding:2mm 3mm;font-size:9.5pt;margin-top:2mm}
+  .phasehd{font-size:14pt;font-weight:750;font-stretch:115%;color:#003700;margin:6mm 0 3mm;border-bottom:2px solid #003700;padding-bottom:1mm;break-after:avoid}
+  .phasehd small{display:block;font-size:10pt;color:#526052;font-weight:400}
+  .ph-how{break-inside:avoid;margin:0 0 5mm}
+  .pgrp{break-inside:avoid;page-break-inside:avoid}
+  #finding,#scoring,#howto,#roles,#checks,#glossary{break-before:page;page-break-before:always}
+  label[for=q]{display:none!important}
+  table.rt{width:100%;border-collapse:collapse;font-size:9.5pt}
+  table.rt th,table.rt td{border:1px solid #dbe3d7;padding:1.5mm 2mm;text-align:center}
+  table.rt th:first-child,table.rt td:first-child{text-align:left}
+  .gl{display:block;columns:2;column-gap:8mm}.gl div{margin:0 0 3mm;background:#f5f8f3!important}
+  a{color:#003700;text-decoration:none}
+  .stack thead{display:table-header-group!important}.stack tr{display:table-row!important}.stack td{display:table-cell!important;padding:2mm!important}.stack td::before{display:none!important}
+  footer{background:#fff!important;color:#526052!important;border-top:1px solid #dbe3d7}
+  footer code{background:none}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="topbar">
-  <svg viewBox="1 1 134 126" width="30" height="28" fill="#fff" aria-hidden="true"><defs><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="55" y1="33" x2="28" y2="83"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="gr" gradientUnits="userSpaceOnUse" x1="111" y1="93" x2="87" y2="48"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="gb" gradientUnits="userSpaceOnUse" x1="37" y1="115" x2="104" y2="115"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><circle cx="67" cy="12" r="9.5"/><circle cx="12" cy="115" r="9.5"/><circle cx="123" cy="115" r="9.5"/><line x1="55" y1="33" x2="28" y2="83" stroke="url(#gl)" stroke-width="17" stroke-linecap="round"/><line x1="111" y1="93" x2="87" y2="48" stroke="url(#gr)" stroke-width="17" stroke-linecap="round"/><line x1="37" y1="115" x2="104" y2="115" stroke="url(#gb)" stroke-width="17.5" stroke-linecap="round"/></svg>
+  <svg viewBox="1 1 134 126" width="30" height="28" fill="#fff" aria-hidden="true"><defs><linearGradient id="tri-l" gradientUnits="userSpaceOnUse" x1="55" y1="33" x2="28" y2="83"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="tri-r" gradientUnits="userSpaceOnUse" x1="111" y1="93" x2="87" y2="48"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="tri-b" gradientUnits="userSpaceOnUse" x1="37" y1="115" x2="104" y2="115"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><circle cx="67" cy="12" r="9.5"/><circle cx="12" cy="115" r="9.5"/><circle cx="123" cy="115" r="9.5"/><line x1="55" y1="33" x2="28" y2="83" stroke="url(#tri-l)" stroke-width="17" stroke-linecap="round"/><line x1="111" y1="93" x2="87" y2="48" stroke="url(#tri-r)" stroke-width="17" stroke-linecap="round"/><line x1="37" y1="115" x2="104" y2="115" stroke="url(#tri-b)" stroke-width="17.5" stroke-linecap="round"/></svg>
   <span class="wm">TRIPLE I</span><span class="pr">ESG Materiality Toolkit · Guide and map</span>
   <a class="app" id="toapp" href="/" hidden>Back to the app</a>
 </header>
@@ -138,11 +179,12 @@ footer a{color:#bfe8b4}
 <section class="band hero" id="workflow">
   <div class="wrap">
     <h1>Your map from A to Z</h1>
-    <p class="lead">One engagement per bank per year takes you from the bank's documents to a defensible IFRS S1/S2 materiality result, in five phases and fourteen steps. Click any step: you get what it is in plain words, why it matters, what you need, what to do and how you know you are done.</p>
+    <p class="lead">One engagement per bank per year takes you from the bank's documents to a defensible IFRS S1/S2 materiality result, in five phases and fourteen steps. For every step you get what it is in plain words, why it matters, what you need, what to do and how you know you are done.</p>
     <div class="map">
       <div class="phases" id="phases"></div>
       <article class="detail" id="detail" aria-live="polite"></article>
     </div>
+    <div class="print-only" id="printsteps"></div>
   </div>
 </section>
 
@@ -166,7 +208,7 @@ footer a{color:#bfe8b4}
     <h2>How a row is scored: try it</h2>
     <p class="lead">Set the factors as you would on the Scoring screen. The numbers below use the same rules as the engine, with the default (placeholder) weights of the demo library. Your library's weights may differ.</p>
     <div class="grid2">
-      <div class="card">
+      <div class="card no-print">
         <label for="side">Row side</label>
         <div class="seg" id="side"></div>
         <label for="basis">Event basis</label>
@@ -178,11 +220,12 @@ footer a{color:#bfe8b4}
       </div>
       <div>
         <div class="card">
+          <p class="print-only"><b>Worked example</b> (a risk row, forward-looking): occurrence 3 / 4 / 4 for short / medium / long term, reach 4, business lines 3, own operations 2, momentum 4; magnitude financial 3, strategic 3, regulatory 4, operational 2, reputational 3. The interactive guide lets you change every value.</p>
           <div class="out" id="out"></div>
           <div id="verdict"></div>
           <div class="why" id="why"></div>
         </div>
-        <div class="card" style="margin-top:16px">
+        <div class="card no-print" style="margin-top:16px">
           <b>Where the row lands on the materiality matrix</b>
           <svg id="mx" width="100%" height="320" role="img" aria-label="Materiality matrix showing the row's position"></svg>
           <p class="small">Dashed curves: score 12 (High) and score 8 (Medium). Circles are risks, diamonds are opportunities.</p>
@@ -196,7 +239,8 @@ footer a{color:#bfe8b4}
   <div class="wrap">
     <h2>Layer 2: how evidence strength is decided</h2>
     <p class="lead">Each topic that passes Layer 1 gets five signals scored 0, 1 or 2 from the bank's own documents. Any score above 0 needs a citation first.</p>
-    <div class="l2" id="sig"></div>
+    <p class="print-only"><b>Worked example:</b> S1 Strategy and plans 2 · S2 Risk management 2 · S3 Exposure evidence 1 · S4 Governance attention 1 · S5 Stakeholder pressure 1. Strong = total of 7 or more with at least three signals at 2; Moderate = total of 5 or more; Weak otherwise.</p>
+    <div class="l2 no-print" id="sig"></div>
     <div class="out" id="l2out" style="max-width:640px"></div>
     <p class="small">Strong: total ≥ 7 with at least three signals at 2 · Moderate: total ≥ 5 · Weak: otherwise. Strong suggests Keep, Moderate suggests Tentative, Weak suggests Drop. A different verdict needs a reason. The critical-topic rule can lift one signal from 0 to 1, with a written reason, and is badged on every screen.</p>
   </div>
@@ -208,6 +252,7 @@ footer a{color:#bfe8b4}
     <p class="lead">Short recipes for the jobs you will do most. Pick one.</p>
     <div class="tabs" id="htabs" role="tablist"></div>
     <div class="card" id="hbody"></div>
+    <div class="print-only" id="printhow"></div>
   </div>
 </section>
 
@@ -218,6 +263,7 @@ footer a{color:#bfe8b4}
     <label for="role">Choose a role</label>
     <select id="role" style="max-width:420px"></select>
     <div class="roles" id="rolegrid"></div>
+    <div class="print-only" id="printroles"></div>
   </div>
 </section>
 
@@ -448,6 +494,19 @@ function drawG() {
 }
 $("q").addEventListener("input", drawG);
 drawG();
+
+/* ---------------- print versions of interactive parts ---------------- */
+$("printsteps").innerHTML = J.PHASES.map((p, i) => p.steps.map((n, k) => {
+  const hd = k === 0 ? `<div class="phasehd">${i + 1}. ${esc(p.name)}<small>${esc(p.goal)}</small></div>` : "";
+  const s = J.step(n), li = (a) => a.map((x) => `<li>${esc(x)}</li>`).join("");
+  return `<div class="pgrp">${hd}<div class="ps"><div class="hd"><span class="no">${s.n}</span><h3>${esc(s.title)}</h3><span class="ph">${s.planned ? "Coming in a later release" : esc(s.where)}</span></div>
+    <p>${esc(s.plain)}</p>${s.why ? `<h4>Why it matters</h4><p>${esc(s.why)}</p>` : ""}
+    ${s.need.length ? `<h4>You will need</h4><ul>${li(s.need)}</ul>` : ""}
+    <h4>Do this</h4><ol>${li(s.how)}</ol>
+    ${s.done ? `<h4>You are done when</h4><div class="done">${esc(s.done)}</div>` : ""}${s.note ? `<div class="nt">${esc(s.note)}</div>` : ""}</div></div>`;
+}).join("")).join("");
+$("printhow").innerHTML = HOW.map(([k, t, steps, tip]) => `<div class="card ph-how"><h3 style="margin-top:0">${esc(t)}</h3><ol>${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol><div class="tip">${esc(tip)}</div></div>`).join("");
+$("printroles").innerHTML = `<table class="rt"><thead><tr><th>Action</th>${ROLES.map(([, n]) => `<th>${esc(n)}</th>`).join("")}</tr></thead><tbody>${ACTIONS.map(([a, rs]) => `<tr><td>${esc(a)}</td>${ROLES.map(([k]) => `<td>${rs.includes(k) ? "✓" : "–"}</td>`).join("")}</tr>`).join("")}</tbody></table><p class="small">Bank coordinators and bank risk owners see their own bank only, and results only once released. Consultants see only engagements they are members of.</p>`;
 }
 </script>
 </body>

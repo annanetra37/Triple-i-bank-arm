@@ -59,7 +59,7 @@ Railway fills in the value.
 | Variable | Value |
 |---|---|
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
-| `JWT_SECRET` | a long random string, 64+ characters (e.g. `openssl rand -hex 48`) |
+| `JWT_SECRET` *(optional)* | leave it out: the app generates a strong secret once and keeps it in the database. If you set one, use 32+ random characters |
 | `CORS_ORIGINS` | `https://${{web.RAILWAY_PUBLIC_DOMAIN}}` |
 | `ADMIN_EMAIL` | the first administrator's email (used only while no user exists) |
 | `ADMIN_PASSWORD` | a strong temporary password; change it after the first login |
@@ -74,8 +74,8 @@ Railway fills in the value.
 |---|---|
 | `API_URL` | `https://${{api.RAILWAY_PUBLIC_DOMAIN}}` |
 
-**worker** and **nightly**: the same `DATABASE_URL`, `JWT_SECRET`, `REDIS_URL` and bucket variables as
-`api`. Tip: put the shared ones in **Project Settings → Shared Variables** and reference them.
+**worker** and **nightly**: the same `DATABASE_URL`, `REDIS_URL` and bucket variables as `api`
+(and `JWT_SECRET` if you set one). Tip: put the shared ones in **Project Settings → Shared Variables** and reference them.
 
 Secrets live only in Railway variables, never in the repository.
 
@@ -112,9 +112,18 @@ web's public `https://` address. Change them and redeploy both.
 `DATABASE_URL` is missing or does not reference the Postgres service. Set it to
 `${{Postgres.DATABASE_URL}}`. Both `postgres://` and `postgresql://` forms are accepted.
 
-### "JWT_SECRET" error on start
+### "DATABASE_URL is not set" on start
 
-Set `JWT_SECRET` to a random string of at least 32 characters.
+The service has no database address. Open the service → **Variables** → **New Variable**:
+`DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (if your database service has another name, use that
+name instead of `Postgres`). Redeploy. A log that ends in `input_value={}` means *no* variables reached
+the service: check you added them to this service (not only to another one) and redeployed.
+
+### "JWT_SECRET must be set…" or "JWT_SECRET is too short"
+
+"must be set" came from an earlier version: redeploy the latest code, which no longer needs the
+variable. "too short": either delete `JWT_SECRET` (the app then generates and stores its own) or set it
+to a random string of 32+ characters.
 
 ### The first admin cannot sign in
 

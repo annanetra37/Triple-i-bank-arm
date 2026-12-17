@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Triple I · ESG Materiality Toolkit · Deploy on Railway</title>
-<meta name="claude:search" content="Step-by-step interactive checklist for deploying the Triple I ESG Materiality Toolkit on Railway: services, config file paths, variables with copy buttons, a secret generator and troubleshooting, including the Railpack 'could not determine how to build the app' error.">
 <style>
 @font-face{font-family:"Archivo";font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url(fonts/archivo-latin-wdth-normal.woff2) format("woff2-variations")}
 :root{color-scheme:light;--deep:#003700;--brand:#1d6b2c;--soft:#eaf3e7;--mint:#9fd38f;--ink:#132013;--muted:#526052;--line:#dbe3d7;--panel:#f5f8f3;--warn:#fff4e0;--warnink:#8a3b06}
@@ -79,7 +78,7 @@ footer code{background:rgba(255,255,255,.1);border-color:transparent;color:#fff}
 </head>
 <body>
 <header class="top">
-  <svg viewBox="1 1 134 126" width="30" height="28" fill="#fff" aria-hidden="true"><defs><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="55" y1="33" x2="28" y2="83"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="gr" gradientUnits="userSpaceOnUse" x1="111" y1="93" x2="87" y2="48"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="gb" gradientUnits="userSpaceOnUse" x1="37" y1="115" x2="104" y2="115"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><circle cx="67" cy="12" r="9.5"/><circle cx="12" cy="115" r="9.5"/><circle cx="123" cy="115" r="9.5"/><line x1="55" y1="33" x2="28" y2="83" stroke="url(#gl)" stroke-width="17" stroke-linecap="round"/><line x1="111" y1="93" x2="87" y2="48" stroke="url(#gr)" stroke-width="17" stroke-linecap="round"/><line x1="37" y1="115" x2="104" y2="115" stroke="url(#gb)" stroke-width="17.5" stroke-linecap="round"/></svg>
+  <svg viewBox="1 1 134 126" width="30" height="28" fill="#fff" aria-hidden="true"><defs><linearGradient id="tri-l" gradientUnits="userSpaceOnUse" x1="55" y1="33" x2="28" y2="83"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="tri-r" gradientUnits="userSpaceOnUse" x1="111" y1="93" x2="87" y2="48"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="tri-b" gradientUnits="userSpaceOnUse" x1="37" y1="115" x2="104" y2="115"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><circle cx="67" cy="12" r="9.5"/><circle cx="12" cy="115" r="9.5"/><circle cx="123" cy="115" r="9.5"/><line x1="55" y1="33" x2="28" y2="83" stroke="url(#tri-l)" stroke-width="17" stroke-linecap="round"/><line x1="111" y1="93" x2="87" y2="48" stroke="url(#tri-r)" stroke-width="17" stroke-linecap="round"/><line x1="37" y1="115" x2="104" y2="115" stroke="url(#tri-b)" stroke-width="17.5" stroke-linecap="round"/></svg>
   <span class="wm">TRIPLE I</span><span class="pr">ESG Materiality Toolkit · Deploy on Railway</span>
 </header>
 
@@ -147,8 +146,8 @@ footer code{background:rgba(255,255,255,.1);border-color:transparent;color:#fff}
           <div class="tabs" id="vtabs" role="tablist"></div>
           <table class="stack"><thead><tr><th>Variable</th><th>Value</th><th>Why</th></tr></thead><tbody id="vrows"></tbody></table>
           <p class="mono" style="margin:6px 0 0"><button class="copy" id="rawcopy">Copy all for the Raw Editor</button></p>
-          <h3>Generate a JWT secret</h3>
-          <p>Made in your browser; nothing is sent anywhere. Paste it as <code>JWT_SECRET</code> on api (and worker, if you use it).</p>
+          <h3>Optional: your own JWT secret</h3>
+          <p>You can skip this: without <code>JWT_SECRET</code> the app creates a strong secret once and keeps it in the database. If your security policy wants it in Railway instead, generate one here (made in your browser, nothing is sent anywhere) and set it on api and worker.</p>
           <div class="gen"><code id="secret">–</code><button class="copy" id="regen">Generate</button><button class="copy" id="secretcopy">Copy</button></div>
         </div>
       </details>
@@ -208,9 +207,15 @@ INFO:emt.seed:Created library DEMO-2026.1</pre>
       <summary>API fails at pre-deploy with a database error</summary>
       <div class="in"><p><code>DATABASE_URL</code> is missing or does not reference the database. Set it to <code>${{Postgres.DATABASE_URL}}</code> (both <code>postgres://</code> and <code>postgresql://</code> work).</p></div>
     </details>
+    <details open>
+      <summary>API stops on start: “DATABASE_URL is not set” (or a log ending in input_value={})</summary>
+      <div class="in"><p>No database address reached the service. <code>input_value={}</code> means <b>no</b> variables reached it at all. Open the <b>api</b> service → <span class="click">Variables</span> → <span class="click">New Variable</span>:</p>
+        <div class="val"><code>DATABASE_URL</code> = <code>${{Postgres.DATABASE_URL}}</code><button class="copy" data-copy="${{Postgres.DATABASE_URL}}">Copy</button></div>
+        <p>If your database service has another name, use it instead of <code>Postgres</code>. Add the other step 4 variables to the same service, then redeploy.</p></div>
+    </details>
     <details>
-      <summary>API stops on start with “JWT_SECRET must be set…”</summary>
-      <div class="in"><p>On Railway the API refuses to start with the built-in default secret, so tokens can never be forged. Generate one in step 4 and set <code>JWT_SECRET</code>.</p></div>
+      <summary>“JWT_SECRET must be set…” or “JWT_SECRET is too short”</summary>
+      <div class="in"><p>“must be set” came from an earlier version: redeploy the latest code, which no longer needs it. “too short”: delete <code>JWT_SECRET</code> (the app then creates and stores its own) or use 32+ random characters (generator in step 4).</p></div>
     </details>
     <details>
       <summary>The admin cannot sign in</summary>
@@ -246,7 +251,6 @@ $("svcrows").innerHTML = SVC.map(([n, p, r]) => `<tr><td><b>${n}</b></td><td><di
 const V = {
   api: [
     ["DATABASE_URL","${{Postgres.DATABASE_URL}}","Connects to the database"],
-    ["JWT_SECRET","(generate below)","Signs sign-in tokens. 32+ random characters"],
     ["CORS_ORIGINS","https://${{web.RAILWAY_PUBLIC_DOMAIN}}","Only the web app may call the API"],
     ["ADMIN_EMAIL","you@yourbank.am","First administrator (used once, while no user exists)"],
     ["ADMIN_PASSWORD","(a strong temporary password)","Change it after the first sign-in"],
@@ -255,7 +259,7 @@ const V = {
     ["REDIS_URL","${{Redis.REDIS_URL}}","Optional: only if you added Redis"],
   ],
   web: [["API_URL","https://${{api.RAILWAY_PUBLIC_DOMAIN}}","Where the app finds the API"]],
-  worker: [["DATABASE_URL","${{Postgres.DATABASE_URL}}","Same database"],["REDIS_URL","${{Redis.REDIS_URL}}","Job queue"],["JWT_SECRET","(same as api)","Same secret as api"]],
+  worker: [["DATABASE_URL","${{Postgres.DATABASE_URL}}","Same database"],["REDIS_URL","${{Redis.REDIS_URL}}","Job queue"]],
   nightly: [["DATABASE_URL","${{Postgres.DATABASE_URL}}","Database to back up"],["S3_BUCKET","your-bucket","Where backups go (plus the other four S3_/AWS_ variables)"]],
 };
 let vt = "api";
@@ -265,7 +269,7 @@ function drawV() {
 }
 $("vtabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) { vt = b.dataset.v; drawV(); } });
 drawV();
-$("rawcopy").addEventListener("click", (e) => copy(V[vt].map(([k, v]) => `${k}=${k === "JWT_SECRET" && secret ? secret : v}`).join("\n"), e.currentTarget));
+$("rawcopy").addEventListener("click", (e) => copy(V[vt].filter(([, v]) => !v.startsWith("(")).map(([k, v]) => `${k}=${v}`).join("\n"), e.currentTarget));
 let secret = "";
 function gen() { const a = new Uint8Array(48); crypto.getRandomValues(a); secret = Array.from(a, (b) => b.toString(16).padStart(2, "0")).join(""); $("secret").textContent = secret; }
 $("regen").addEventListener("click", gen); gen();

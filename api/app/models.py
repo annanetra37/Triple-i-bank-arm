@@ -128,6 +128,14 @@ class RoleAssignment(Common, Base):
 # --------------------------------------------------------------------------- audit
 
 
+class AppSecret(Base):
+    """Secrets the app generates for itself (e.g. the JWT signing key when JWT_SECRET is unset)."""
+    __tablename__ = "app_secrets"
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(256))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AuditEvent(Base):
     """Append-only. UPDATE and DELETE are blocked by a database trigger (US-2.1)."""
 
