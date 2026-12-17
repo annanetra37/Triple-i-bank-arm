@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useEngagement } from "../hooks";
-import { Badge, ErrorBox, Modal } from "../components/ui";
+import { Badge, ErrorBox, Modal, Info } from "../components/ui";
 
 const WHERE: Record<string, string> = {
   scoring_row: "scoring", topic_assessment: "topics", candidate: "grouping", loan_dataset: "loanbook", run: "results", library_version: "",
@@ -26,7 +26,7 @@ export default function Checks() {
   return (
     <>
       <div className="topbar">
-        <div><h1>Quality checks</h1><p className="muted">Errors block client exports. A lead reviewer can accept a warning with a reason; it stays recorded.</p></div>
+        <div><h1>Quality checks <Info term="checks" /></h1><p className="muted">Errors block client exports. A lead reviewer can accept a warning with a reason; it stays recorded.</p></div>
         <button className="primary" onClick={() => q.refetch()}>Run checks</button>
       </div>
       <ErrorBox error={q.error} />

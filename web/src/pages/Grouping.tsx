@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { useEngagement } from "../hooks";
 import { History } from "../components/History";
-import { Badge, Drawer, ErrorBox, Modal } from "../components/ui";
+import { Badge, Drawer, ErrorBox, Modal, Info } from "../components/ui";
 
 export default function Grouping() {
   const { eid, approved } = useEngagement();
@@ -32,7 +32,7 @@ export default function Grouping() {
       <ErrorBox error={assign.error || cands.error} />
       <div className="grid g2">
         <div className="card">
-          <h3>Lead topics ({leads.length})</h3>
+          <h3>Lead topics ({leads.length}) <Info term="role" /></h3>
           <table><thead><tr><th>Topic</th><th>Outcome</th><th>Candidate</th></tr></thead>
             <tbody>{leads.map((t) => (
               <tr key={t.id}><td>{t.code} <span className="small muted">{t.name}</span></td><td className="small">{t.layer3.outcome}</td>
@@ -73,8 +73,8 @@ function CandidateForm({ eid, rules, existing, onClose, onDone, inline }: any) {
       <ErrorBox error={m.error} />
       <div className="field"><label>Name</label><input value={f.name || ""} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
       <div className="grid g2">
-        <div className="field"><label>Side</label><select value={f.side} onChange={(e) => setF({ ...f, side: e.target.value })}>{["Risk", "Opportunity", "Both"].map((s) => <option key={s}>{s}</option>)}</select></div>
-        <div className="field"><label>Grouping rule</label><select value={f.rule_code || ""} onChange={(e) => setF({ ...f, rule_code: e.target.value || null })}><option value="">–</option>{Object.entries(rules).map(([k, d]: any) => <option key={k} value={k}>{k} – {d}</option>)}</select></div>
+        <div className="field"><label>Side <Info term="row" /></label><select value={f.side} onChange={(e) => setF({ ...f, side: e.target.value })}>{["Risk", "Opportunity", "Both"].map((s) => <option key={s}>{s}</option>)}</select></div>
+        <div className="field"><label>Grouping rule <Info term="candidate" /></label><select value={f.rule_code || ""} onChange={(e) => setF({ ...f, rule_code: e.target.value || null })}><option value="">–</option>{Object.entries(rules).map(([k, d]: any) => <option key={k} value={k}>{k} – {d}</option>)}</select></div>
       </div>
       <div className="field"><label>Kept apart from (note)</label><input value={f.kept_apart_note || ""} onChange={(e) => setF({ ...f, kept_apart_note: e.target.value })} /></div>
       <button className="primary" disabled={!f.name} onClick={() => m.mutate()}>{existing ? "Save" : "Create"}</button>

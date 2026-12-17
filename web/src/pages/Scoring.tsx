@@ -4,7 +4,7 @@ import { api, fmt } from "../api";
 import { useEngagement } from "../hooks";
 import { Citations } from "../components/Citations";
 import { History } from "../components/History";
-import { Badge, ErrorBox, Help, ScorePick, Tabs } from "../components/ui";
+import { Badge, ErrorBox, Info, ScorePick, Tabs } from "../components/ui";
 
 const L_FACTORS: [string, string][] = [["reach", "Reach"], ["business_lines", "Business lines"], ["own_operations", "Own operations"], ["momentum", "Momentum"]];
 const M_DIMS: [string, string][] = [["financial", "Financial"], ["strategic", "Strategic"], ["regulatory", "Regulatory"], ["operational", "Operational"], ["reputational", "Reputational"]];
@@ -68,7 +68,7 @@ function RowEditor({ eid, row, params, anchors, readOnly }: any) {
           <div className="row">
             {["short", "medium", "long"].map((h) => <div key={h} className="kpi" style={{ padding: "6px 10px" }}><div className="l">L {h}</div><div className="v" style={{ fontSize: 18 }}>{fmt.num(preview.likelihood[h])}</div></div>)}
             <div className="kpi" style={{ padding: "6px 10px" }}><div className="l">Magnitude</div><div className="v" style={{ fontSize: 18 }}>{fmt.num(preview.magnitude)}</div></div>
-            <div className="kpi" style={{ padding: "6px 10px" }}><div className="l">Score ({preview.chosen_horizon || "–"})</div><div className="v" style={{ fontSize: 18 }}>{fmt.num(preview.score)}</div></div>
+            <div className="kpi" style={{ padding: "6px 10px" }}><div className="l">Score ({preview.chosen_horizon || "–"}) <Info term="score" /></div><div className="v" style={{ fontSize: 18 }}>{fmt.num(preview.score)}</div></div>
             <div className="kpi" style={{ padding: "6px 10px" }}><div className="l">Rating</div><div className="v" style={{ fontSize: 18 }}><Badge v={preview.rating} /></div></div>
           </div>
         </div>
@@ -83,27 +83,27 @@ function RowEditor({ eid, row, params, anchors, readOnly }: any) {
       {tab === "factors" && (
         <div className="grid g2">
           <div className="card">
-            <h3>Likelihood <Help text={`L = Σ weight × factor (${side} weights). Opportunity cap: if occurrence in the horizon is below 3, L ≤ 2.`} /></h3>
+            <h3>Likelihood <Info term="likelihood" text={`Formula: L = Σ weight × factor (${side} weights). Opportunity cap: if occurrence in the horizon is below 3, L ≤ 2.`} /></h3>
             <div className="field"><label>Event basis</label>
               <select disabled={readOnly} value={draft.event_basis} onChange={(e) => change("event_basis", e.target.value)}>
                 <option value="forward">Forward-looking only</option><option value="historical_forward">Historical + forward-looking</option></select></div>
             {draft.event_basis === "historical_forward" && <div className="field"><label>Historical events (short-term occurrence uses the higher of the two)</label><ScorePick disabled={readOnly} allowBlank value={draft.historical} onChange={(v) => change("historical", v)} /></div>}
             {[["occurrence_short", "Occurrence: short term"], ["occurrence_medium", "Occurrence: medium term"], ["occurrence_long", "Occurrence: long term"], ...L_FACTORS].map(([k, l]) => (
               <div className="field" key={k}>
-                <label>{l} <span className="muted">(weight {(params.likelihood_weights[side][k.startsWith("occurrence") ? "occurrence" : k] * 100).toFixed(0)}%)</span></label>
+                <label>{l} <span className="muted">(weight {(params.likelihood_weights[side][k.startsWith("occurrence") ? "occurrence" : k] * 100).toFixed(0)}%)</span> <Info term={k.startsWith("occurrence") ? "occurrence" : k} /></label>
                 <ScorePick disabled={readOnly} allowBlank value={draft[k]} onChange={(v) => change(k, v)} />
                 {draft[k] && <div className="small muted">{anchorText(draft[k])}</div>}
               </div>
             ))}
-            <div className="field"><label>Chosen horizon (proposed: {preview.proposed_horizon || "–"})</label>
+            <div className="field"><label>Chosen horizon (proposed: {preview.proposed_horizon || "–"}) <Info term="horizon" text="The proposed horizon is the one with the highest likelihood. Choosing another needs a reason." /></label>
               <select disabled={readOnly} value={draft.chosen_horizon || ""} onChange={(e) => change("chosen_horizon", e.target.value || null)}>
                 <option value="">Use proposed</option>{["short", "medium", "long"].map((h) => <option key={h}>{h}</option>)}</select></div>
           </div>
           <div className="card">
-            <h3>Magnitude <Help text="Weighted average of the non-blank dimensions; weights are rescaled. Blank is allowed (typically for opportunities)." /></h3>
+            <h3>Magnitude <Info term="magnitude" text="Leave a dimension blank (–) if it does not apply; the weights of the others are rescaled. Blank is common for opportunities." /></h3>
             {M_DIMS.map(([k, l]) => (
               <div className="field" key={k}>
-                <label>{l} <span className="muted">(weight {(params.magnitude_weights[k] * 100).toFixed(0)}%)</span></label>
+                <label>{l} <span className="muted">(weight {(params.magnitude_weights[k] * 100).toFixed(0)}%)</span>{k === "financial" && <> <Info term="financial" /></>}</label>
                 <ScorePick disabled={readOnly} allowBlank value={draft[k]} onChange={(v) => change(k, v)} />
                 {k === "financial" && anchors && <div className="small muted">AMD bands: {Object.entries(anchors).map(([s, v]: any) => `${s}: ≥${fmt.bn(v)}`).join(" · ")}</div>}
                 {draft[k] && k !== "financial" && <div className="small muted">{anchorText(draft[k])}</div>}
@@ -122,9 +122,9 @@ function RowEditor({ eid, row, params, anchors, readOnly }: any) {
         <div className="card">
           <div className="alert info">Never type score numbers in text. Use placeholders: <code>{"{row.score}"}</code>, <code>{"{row.rating}"}</code>, <code>{"{row.magnitude}"}</code>, <code>{"{row.chosen_horizon}"}</code>, <code>{"{pct_pbt}"}</code>. Typed digits next to score words fail quality check Q01 and block export.</div>
           <div className="field"><label>Event description</label><textarea disabled={readOnly} value={text.event_description} onChange={(e) => setText({ ...text, event_description: e.target.value })} /></div>
-          <div className="field"><label>Rationale</label><textarea disabled={readOnly} style={{ minHeight: 120 }} value={text.rationale} onChange={(e) => setText({ ...text, rationale: e.target.value })} /></div>
+          <div className="field"><label>Rationale <Info label="Writing the rationale" text="Explain why you chose these values. Use placeholders such as {row.score}, {row.rating} or {pct_pbt} instead of typing numbers; typed numbers next to score words fail check Q01." /></label><textarea disabled={readOnly} style={{ minHeight: 120 }} value={text.rationale} onChange={(e) => setText({ ...text, rationale: e.target.value })} /></div>
           <div className="grid g2">
-            <div className="field"><label>Provisional</label><select disabled={readOnly} value={draft.provisional ? "yes" : "no"} onChange={(e) => setDraft({ ...draft, provisional: e.target.value === "yes" })}><option value="no">No</option><option value="yes">Yes</option></select></div>
+            <div className="field"><label>Provisional <Info term="provisional" /></label><select disabled={readOnly} value={draft.provisional ? "yes" : "no"} onChange={(e) => setDraft({ ...draft, provisional: e.target.value === "yes" })}><option value="no">No</option><option value="yes">Yes</option></select></div>
             <div className="field"><label>Provisional reason</label><input disabled={readOnly} value={text.provisional_reason} onChange={(e) => setText({ ...text, provisional_reason: e.target.value })} /></div>
           </div>
           <div className="field"><label>Linked request codes (open requests make the row provisional automatically)</label>
@@ -137,7 +137,7 @@ function RowEditor({ eid, row, params, anchors, readOnly }: any) {
       )}
       {tab === "evidence" && (
         <div className="card">
-          <h3>Rationale citations</h3><Citations eid={eid} objectType="scoring_row" objectId={row.id} field="rationale" readOnly={readOnly} />
+          <h3>Rationale citations <Info term="citation" /></h3><Citations eid={eid} objectType="scoring_row" objectId={row.id} field="rationale" readOnly={readOnly} />
           <h3>Financial magnitude citations</h3><Citations eid={eid} objectType="scoring_row" objectId={row.id} field="financial" readOnly={readOnly} />
         </div>
       )}

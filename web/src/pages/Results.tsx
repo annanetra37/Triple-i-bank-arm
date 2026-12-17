@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmt } from "../api";
 import { useAuth } from "../auth";
 import { useEngagement } from "../hooks";
-import { Badge, Drawer, ErrorBox, Tabs } from "../components/ui";
+import { Badge, Drawer, ErrorBox, Tabs, Info } from "../components/ui";
 
 export default function Results() {
   const { eid } = useEngagement();
@@ -54,15 +54,15 @@ export default function Results() {
         <>
           <div className="grid g4">
             {(["High", "Medium", "Low"] as const).map((k) => (
-              <div key={k} className="kpi" style={{ cursor: "pointer" }} onClick={() => setCountOf(k)}><div className="v">{res.ratings[k]}</div><div className="l"><Badge v={k} /> rows · click for lineage</div></div>
+              <div key={k} className="kpi" style={{ cursor: "pointer" }} onClick={() => setCountOf(k)}><div className="v">{res.ratings[k]}</div><div className="l"><Badge v={k} /> rows · click for lineage {k === "High" && <Info term="lineage" />}</div></div>
             ))}
-            <div className="kpi"><div className="v">{res.rows.filter((r: any) => r.provisional).length}</div><div className="l">Provisional rows</div></div>
+            <div className="kpi"><div className="v">{res.rows.filter((r: any) => r.provisional).length}</div><div className="l">Provisional rows <Info term="provisional" /></div></div>
           </div>
           <Tabs value={tab} onChange={setTab} tabs={[["matrix", "Materiality matrix"], ["list", "Final list"], ["funnel", "Funnel"], ["journey", "Topic journey"], ["l3", "Layer 3 in numbers"], ["checks", `Checks at run (${run.data.checks?.length || 0})`]]} />
           {tab === "matrix" && <Matrix rows={res.rows} onPick={setLineage} />}
           {tab === "list" && (
             <div className="tablewrap"><table>
-              <thead><tr><th>Row</th><th>Candidate</th><th>Side</th><th className="num">L (chosen)</th><th className="num">M</th><th className="num">Score</th><th>Rating</th><th>Horizon</th><th>Material in</th><th>Distance to High</th></tr></thead>
+              <thead><tr><th>Row</th><th>Candidate</th><th>Side</th><th className="num">L (chosen)</th><th className="num">M</th><th className="num">Score <Info term="score" /></th><th>Rating</th><th>Horizon</th><th>Material in <Info term="material_in" /></th><th>Distance to High <Info term="distance" /></th></tr></thead>
               <tbody>{[...res.rows].sort((a: any, b: any) => (b.score ?? 0) - (a.score ?? 0)).map((r: any) => (
                 <tr key={r.row_id} className="click" onClick={() => setLineage(r.row_id)}>
                   <td><b>{r.code}</b>{r.provisional && <span className="badge b-warning" style={{ marginLeft: 4 }}>provisional</span>}</td><td>{r.name}</td><td>{r.side}</td>
@@ -118,7 +118,7 @@ function Matrix({ rows, onPick }: { rows: any[]; onPick: (id: string) => void })
     img.onload = () => { const c = document.createElement("canvas"); c.width = W * 2; c.height = H * 2; const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "materiality_matrix.png"; a.click(); };
     img.src = url;
   };
-  const color: Record<string, string> = { High: "#b42318", Medium: "#b54708", Low: "#3f6b5a" };
+  const color: Record<string, string> = { High: "#b42318", Medium: "#b54708", Low: "#2f7a3a" };
   const pts = rows.filter((r) => r.magnitude != null && r.likelihood_chosen != null);
   return (
     <div className="card">

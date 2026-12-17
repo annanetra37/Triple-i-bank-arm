@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { useEngagement } from "../hooks";
-import { ErrorBox } from "../components/ui";
+import { ErrorBox, Info } from "../components/ui";
 
 export default function Peers() {
   const { eid, approved } = useEngagement();
@@ -18,7 +18,7 @@ export default function Peers() {
   const ro = approved(6);
   return (
     <>
-      <h1>Peer selection (Layer 3)</h1>
+      <h1>Peer selection (Layer 3) <Info term="layer3" /></h1>
       <p className="muted">Choose 4–6 peers from the peer library, with a reason for each. Peer scores (0/1/2 with citation and page) are maintained once in the library and reused.</p>
       {n < 4 && <div className="alert warn">{n} peers selected. Select at least 4.</div>}
       <ErrorBox error={add.error || del.error} />

@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, download, fmt } from "../api";
 import { useAuth } from "../auth";
-import { ErrorBox } from "../components/ui";
+import { ErrorBox, Info } from "../components/ui";
 
 const show = (v: any) => (v === null || v === undefined ? "∅" : typeof v === "object" ? JSON.stringify(v).slice(0, 120) : String(v));
 const ACTIONS = ["create", "update", "archive", "restore", "status_change", "approve", "reopen", "login", "login_failed", "logout", "upload", "download", "export", "run", "release", "view_sensitive", "forbidden"];
@@ -20,7 +20,7 @@ export default function AuditLog() {
   return (
     <>
       <div className="topbar">
-        <div><h1>{eid ? "Engagement history" : "Audit log"}</h1>
+        <div><h1>{eid ? "Engagement history" : "Audit log"} <Info term="audit" /></h1>
           <p className="muted">Every action is recorded permanently: who, when, what (old → new), why, from which IP and request. The table is append-only and hash-chained.</p></div>
         <button onClick={() => download(`/audit/export.csv?${params}`, "audit.csv")}>Export CSV</button>
       </div>

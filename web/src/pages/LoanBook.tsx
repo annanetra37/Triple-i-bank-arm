@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmt } from "../api";
 import { useEngagement } from "../hooks";
-import { ErrorBox, Tabs } from "../components/ui";
+import { ErrorBox, Tabs, Info } from "../components/ui";
 
 export default function LoanBook() {
   const { eid, approved } = useEngagement();
@@ -59,7 +59,7 @@ export default function LoanBook() {
       )}
       {latest && (
         <>
-          <h2>Dataset v{latest.version_no} · {latest.filename}</h2>
+          <h2>Dataset v{latest.version_no} · {latest.filename} <Info term="dataset" /></h2>
           <p className="small muted">SHA-256 {latest.sha256.slice(0, 16)}… · {latest.row_count} contracts · total {fmt.amd(latest.total_outstanding)} AMD ({fmt.bn(latest.total_outstanding)}) · uploaded {fmt.dt(latest.created_at)}</p>
           <div className="grid g4">
             <div className="kpi"><div className="v">{fmt.pct(t.unclassified_share)}</div><div className="l">Unclassified NACE share {t.unclassified_share > 0.05 && <span className="badge b-warning">above 5% (Q10)</span>}</div></div>

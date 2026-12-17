@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, download, fmt } from "../api";
 import { useAuth } from "../auth";
 import { useEngagement } from "../hooks";
-import { ErrorBox } from "../components/ui";
+import { ErrorBox, Info } from "../components/ui";
 
 export default function Exports() {
   const { eid } = useEngagement();
@@ -20,12 +20,12 @@ export default function Exports() {
   const err: any = m.error;
   return (
     <>
-      <h1>Client exports and export register</h1>
+      <h1>Client exports and export register <Info term="exports" /></h1>
       <p className="muted">The client workbook holds values only, with a cover showing the version, run and hashes. The version number increases automatically and every export is recorded. Export is blocked while quality checks show errors.</p>
       {has("lead_reviewer") ? (
         <div className="card">
           <div className="grid g3">
-            <div className="field"><label>Run</label><select value={runId} onChange={(e) => setRunId(e.target.value)}>
+            <div className="field"><label>Run <Info term="run" /></label><select value={runId} onChange={(e) => setRunId(e.target.value)}>
               {(runs.data || []).filter((r) => r.status === "done").map((r) => <option key={r.id} value={r.id}>Run #{r.run_no} · {fmt.dt(r.created_at)}</option>)}</select></div>
             <div className="field"><label>Recipient (optional)</label><input value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="e.g. CFO, Demo Bank" /></div>
             <div className="field"><label>&nbsp;</label><button className="primary" onClick={() => m.mutate()} disabled={m.isPending || !runs.data?.some((r) => r.status === "done")}>Export client workbook</button></div>

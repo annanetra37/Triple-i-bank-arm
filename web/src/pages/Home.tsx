@@ -1,30 +1,55 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { Badge, ErrorBox, Modal } from "../components/ui";
+import { stepByNo, stepHref } from "../journey";
+import { Badge, ErrorBox, Info, Modal } from "../components/ui";
 
 export default function Home() {
-  const { has } = useAuth();
+  const { has, me } = useAuth();
+  const loc = useLocation();
+  const pickFor = (loc.state as any)?.pickFor as number | undefined;
+  const [tourHint] = useState(() => !!me && !localStorage.getItem(`emt_hide_start_${me.id}`));
+  const [showStart, setShowStart] = useState(tourHint);
   const qc = useQueryClient();
   const nav = useNavigate();
   const engs = useQuery({ queryKey: ["engagements"], queryFn: () => api<any[]>("/engagements") });
   const [open, setOpen] = useState(false);
+  const target = (id: string) => {
+    const st = pickFor !== undefined ? stepByNo(pickFor) : undefined;
+    return (st && stepHref(id, st)) || `/e/${id}`;
+  };
+  const demo = (engs.data || []).find((e) => e.tenant_code === "DEMO" || /demo/i.test(e.tenant_name || ""));
   return (
     <>
       <div className="topbar">
-        <div><h1>Engagements</h1><p className="muted">One workspace per bank per financial year.</p></div>
+        <div><h1>Engagements <Info term="engagement" /></h1><p className="muted">One workspace per bank per financial year. Open one to see its journey and your next step.</p></div>
         {has("admin", "lead_reviewer") && <button className="primary" onClick={() => setOpen(true)}>New engagement</button>}
       </div>
+      {pickFor !== undefined && <div className="alert info">Choose an engagement below to open step {pickFor} in it.</div>}
+      {showStart && (
+        <section className="starthere" aria-label="Start here">
+          <div className="sh-head">
+            <div><div className="eyebrow">New here? Start here</div><h2>Three ways to find your feet</h2></div>
+            <button className="link" onClick={() => { localStorage.setItem(`emt_hide_start_${me!.id}`, "1"); setShowStart(false); }}>Hide</button>
+          </div>
+          <div className="sh-cards">
+            <div className="sh-card"><span className="sh-n">1</span><b>Take the one-minute tour</b><p>What the toolkit does, the five phases and how the help works.</p><span className="muted small">Menu → Take the tour</span></div>
+            <a className="sh-card" href="/guide.html" target="_blank" rel="noreferrer"><span className="sh-n">2</span><b>Open the guide map ↗</b><p>All 14 steps from A to Z, with calculators, how-tos and a glossary.</p></a>
+            {demo ? <Link className="sh-card" to={`/e/${demo.id}`}><span className="sh-n">3</span><b>Practise on the Demo Bank</b><p>Sample data: follow “Your next step” and try anything. Nothing here is real.</p></Link>
+              : <div className="sh-card"><span className="sh-n">3</span><b>Open an engagement</b><p>Click one below. Its dashboard shows your next step.</p></div>}
+          </div>
+        </section>
+      )}
       <ErrorBox error={engs.error} />
       <div className="tablewrap">
         <table>
           <thead><tr><th>Code</th><th>Bank</th><th>Name</th><th>Year</th><th>Status</th><th>Created</th></tr></thead>
           <tbody>
             {(engs.data || []).map((e) => (
-              <tr key={e.id} className="click" onClick={() => nav(`/e/${e.id}`)}>
-                <td><Link to={`/e/${e.id}`}>{e.code}</Link></td><td>{e.tenant_name}</td><td>{e.name}</td>
+              <tr key={e.id} className="click" onClick={() => nav(target(e.id))}>
+                <td><Link to={target(e.id)}>{e.code}</Link></td><td>{e.tenant_name}</td><td>{e.name}</td>
                 <td>{e.financial_year}</td><td><Badge v={e.status} /></td><td>{new Date(e.created_at).toLocaleDateString()}</td>
               </tr>
             ))}

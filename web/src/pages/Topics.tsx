@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { useEngagement } from "../hooks";
 import { Citations } from "../components/Citations";
 import { History } from "../components/History";
-import { Badge, Drawer, ErrorBox, Help, Tabs } from "../components/ui";
+import { Badge, Drawer, ErrorBox, Info, Tabs } from "../components/ui";
 
 const SIGNAL_HELP: Record<string, string> = {
   s1: "S1 – Strategy and plans mention the topic (0 none · 1 mention · 2 specific actions/targets)",
@@ -18,7 +19,9 @@ export default function Topics() {
   const { eid, approved } = useEngagement();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["topics", eid], queryFn: () => api(`/engagements/${eid}/topics`) });
-  const [layer, setLayer] = useState("l1");
+  const [params, setParams] = useSearchParams();
+  const layer = ["l1", "l2", "l3"].includes(params.get("tab") || "") ? params.get("tab")! : "l1";
+  const setLayer = (v: string) => setParams({ tab: v }, { replace: true });
   const [filter, setFilter] = useState("");
   const [sel, setSel] = useState<string | null>(null);
   const topics: any[] = q.data?.topics || [];
@@ -34,10 +37,10 @@ export default function Topics() {
       <h1>Materiality screening: Layers 1–3</h1>
       <p className="muted">Layer 1 screens the topic universe against the bank's value chain; Layer 2 scores the bank's own evidence (S1–S5); Layer 3 benchmarks against peers and sets the final role.</p>
       <div className="grid g4">
-        <div className="kpi"><div className="v">{topics.length}</div><div className="l">Universe topics</div></div>
-        <div className="kpi"><div className="v">{count((t) => ["Pass", "Pass - conditional"].includes(t.l1_result))}</div><div className="l">Going to Layer 2</div></div>
-        <div className="kpi"><div className="v">{count((t) => t.verdict === "Keep")} / {count((t) => t.verdict === "Tentative")}</div><div className="l">Keep / Tentative</div></div>
-        <div className="kpi"><div className="v">{count((t) => t.layer3.final_role === "Lead")}</div><div className="l">Lead topics after Layer 3</div></div>
+        <div className="kpi"><div className="v">{topics.length}</div><div className="l">Universe topics <Info term="universe" /></div></div>
+        <div className="kpi"><div className="v">{count((t) => ["Pass", "Pass - conditional"].includes(t.l1_result))}</div><div className="l">Going to Layer 2 <Info term="layer1" /></div></div>
+        <div className="kpi"><div className="v">{count((t) => t.verdict === "Keep")} / {count((t) => t.verdict === "Tentative")}</div><div className="l">Keep / Tentative <Info term="verdict" /></div></div>
+        <div className="kpi"><div className="v">{count((t) => t.layer3.final_role === "Lead")}</div><div className="l">Lead topics after Layer 3 <Info term="role" /></div></div>
       </div>
       <div className="row" style={{ margin: "14px 0" }}>
         <Tabs value={layer} onChange={setLayer} tabs={[["l1", "Layer 1 · value chain"], ["l2", "Layer 2 · bank evidence"], ["l3", "Layer 3 · peers and role"]]} />
@@ -66,14 +69,14 @@ export default function Topics() {
           </tbody>
         </table>
       </div>
-      {current && <TopicDrawer eid={eid} t={current} options={q.data.options} approved={approved} onClose={() => setSel(null)}
+      {current && <TopicDrawer initialTab={layer} eid={eid} t={current} options={q.data.options} approved={approved} onClose={() => setSel(null)}
         onSaved={() => qc.invalidateQueries({ queryKey: ["topics", eid] })} />}
     </>
   );
 }
 
-function TopicDrawer({ eid, t, options, approved, onClose, onSaved }: any) {
-  const [tab, setTab] = useState("l1");
+function TopicDrawer({ initialTab, eid, t, options, approved, onClose, onSaved }: any) {
+  const [tab, setTab] = useState(initialTab || "l1");
   const [f, setF] = useState<any>({});
   const save = useMutation({
     mutationFn: (body: any) => api(`/assessments/${t.id}`, { method: "PATCH", body: { ...body, row_version: t.row_version } }),
@@ -92,15 +95,15 @@ function TopicDrawer({ eid, t, options, approved, onClose, onSaved }: any) {
           {t.preset_role && <div className="alert info">This topic is preset as <b>{t.preset_role}</b> by the library and is locked.</div>}
           {ro4 && <div className="alert info">Step 4 is approved: read-only.</div>}
           <div className="grid g2">
-            <div className="field"><label>Result</label>
+            <div className="field"><label>Result <Info term="layer1" /></label>
               <select disabled={!!t.preset_role || ro4} value={v("l1_result") || ""} onChange={(e) => set("l1_result", e.target.value || null)}>
                 <option value="">Not screened</option>{options.l1_results.filter((r: string) => t.preset_role || !["Enabler", "Core"].includes(r)).map((r: string) => <option key={r}>{r}</option>)}
               </select></div>
-            <div className="field"><label>Horizon</label>
+            <div className="field"><label>Horizon <Info term="horizon" /></label>
               <select disabled={ro4} value={v("l1_horizon") || ""} onChange={(e) => set("l1_horizon", e.target.value || null)}>
                 <option value="">–</option>{["Short", "Medium", "Long"].map((h) => <option key={h}>{h}</option>)}</select></div>
           </div>
-          <div className="field"><label>Value-chain nodes (U1–U8 upstream, C1–C10 core, D1–D11 downstream)</label><input disabled={ro4} value={v("l1_nodes") || ""} onChange={(e) => set("l1_nodes", e.target.value)} /></div>
+          <div className="field"><label>Value-chain nodes (U1–U8 upstream, C1–C10 core, D1–D11 downstream) <Info term="nodes" /></label><input disabled={ro4} value={v("l1_nodes") || ""} onChange={(e) => set("l1_nodes", e.target.value)} /></div>
           <div className="grid g2">
             <div className="field"><label>Risk channel</label><input disabled={ro4} value={v("l1_risk_channel") || ""} onChange={(e) => set("l1_risk_channel", e.target.value)} /></div>
             <div className="field"><label>Opportunity channel</label><input disabled={ro4} value={v("l1_opportunity_channel") || ""} onChange={(e) => set("l1_opportunity_channel", e.target.value)} /></div>
@@ -116,21 +119,21 @@ function TopicDrawer({ eid, t, options, approved, onClose, onSaved }: any) {
           {["s1", "s2", "s3", "s4", "s5"].map((s) => (
             <div key={s} className="card" style={{ padding: 10, marginBottom: 8 }}>
               <div className="row" style={{ justifyContent: "space-between" }}>
-                <b>{s.toUpperCase()}</b>
+                <b>{s.toUpperCase()} <Info term="layer2" text={SIGNAL_HELP[s]} label={`Signal ${s.toUpperCase()}`} /></b>
                 <div className="row sigpick">{[0, 1, 2].map((n) => <button key={n} disabled={ro5} className={t[s] === n ? "on" : ""} onClick={() => save.mutate({ [s]: n })}>{n}</button>)}</div>
               </div>
               <div className="small muted" style={{ margin: "4px 0" }}>{SIGNAL_HELP[s]}</div>
               <Citations eid={eid} objectType="topic_assessment" objectId={t.id} field={s} readOnly={ro5} />
             </div>
           ))}
-          <p>Total <b>{t.layer2.total}</b> · strength <Badge v={t.layer2.strength} /> · suggested verdict <b>{t.suggested_verdict}</b></p>
-          <h3>Critical-topic rule <Help text="Lifts one signal from 0 to 1 for a topic judged critical. Needs a written reason; badged on every screen." /></h3>
+          <p>Total <b>{t.layer2.total}</b> · strength <Badge v={t.layer2.strength} /> <Info term="strength" /> · suggested verdict <b>{t.suggested_verdict}</b></p>
+          <h3>Critical-topic rule <Info term="critical" /></h3>
           <div className="grid g2">
             <div className="field"><label>Apply rule</label><select disabled={ro5} value={v("critical_rule_applied") ? "yes" : "no"} onChange={(e) => set("critical_rule_applied", e.target.value === "yes")}><option value="no">No</option><option value="yes">Yes</option></select></div>
             <div className="field"><label>Signal lifted 0 → 1</label><select disabled={ro5} value={v("critical_signal") || ""} onChange={(e) => set("critical_signal", e.target.value || null)}><option value="">–</option>{["s1", "s2", "s3", "s4", "s5"].map((s) => <option key={s} value={s}>{s.toUpperCase()}</option>)}</select></div>
           </div>
           <div className="field"><label>Reason for the critical rule</label><textarea disabled={ro5} value={v("critical_reason") || ""} onChange={(e) => set("critical_reason", e.target.value)} /></div>
-          <h3>Verdict</h3>
+          <h3>Verdict <Info term="verdict" /></h3>
           <div className="grid g2">
             <div className="field"><label>Verdict (suggested: {t.suggested_verdict})</label><select disabled={ro5} value={v("verdict") || ""} onChange={(e) => set("verdict", e.target.value || null)}><option value="">–</option>{options.verdicts.map((x: string) => <option key={x}>{x}</option>)}</select></div>
             <div className="field"><label>Merge into (topic or candidate code)</label><input disabled={ro5} value={v("merge_target_code") || ""} onChange={(e) => set("merge_target_code", e.target.value)} /></div>
@@ -140,7 +143,7 @@ function TopicDrawer({ eid, t, options, approved, onClose, onSaved }: any) {
       )}
       {tab === "l3" && (
         <>
-          <p>Peers at 2: <b>{t.layer3.peers_at_2}</b> · peers at ≥1: <b>{t.layer3.peers_ge_1}</b> · outcome <b>{t.layer3.outcome}</b> · computed role <Badge v={t.layer3.computed_role} cls="x" /> · final role <Badge v={t.layer3.final_role} cls="x" /></p>
+          <p>Peers at 2: <b>{t.layer3.peers_at_2}</b> · peers at ≥1: <b>{t.layer3.peers_ge_1}</b> · outcome <b>{t.layer3.outcome}</b> · computed role <Badge v={t.layer3.computed_role} cls="x" /> · final role <Badge v={t.layer3.final_role} cls="x" /> <Info term="layer3" /></p>
           <p className="small muted">The outcome and role are set by the rules. An override needs a reason code (R1–R6) and text.</p>
           <div className="grid g2">
             <div className="field"><label>Override role</label><select disabled={ro6} value={v("l3_override_role") || ""} onChange={(e) => set("l3_override_role", e.target.value || null)}><option value="">No override</option>{options.final_roles.map((x: string) => <option key={x}>{x}</option>)}</select></div>

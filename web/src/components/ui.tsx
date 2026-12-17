@@ -1,5 +1,6 @@
 import { ReactNode, createContext, useContext, useEffect, useRef, useState } from "react";
 import { setReasonAsker } from "../api";
+import { TERMS } from "../journey";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
@@ -55,9 +56,50 @@ export function ErrorBox({ error }: { error: any }) {
   return <div className="alert err">{error.message || String(error)}</div>;
 }
 
-export function Help({ text }: { text: string }) {
-  return <span className="pill-help" title={text}>?</span>;
+/**
+ * Info point (ⓘ): click or tap for a plain-language explanation. Use `term` to pull the
+ * shared glossary text from journey.js, or `text` for a field-specific note (or both).
+ */
+export function Info({ term, text, label }: { term?: string; text?: string; label?: string }) {
+  const [pos, setPos] = useState<{ x: number; y: number; up: boolean } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const t = term ? TERMS[term] : undefined;
+  const title = label || t?.[0] || "What is this?";
+  useEffect(() => {
+    if (!pos) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== "Escape") return;
+      if (e instanceof MouseEvent && (e.target as HTMLElement).closest?.(".info-pop, .info")) return;
+      setPos(null);
+    };
+    const onScroll = () => setPos(null);
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", close);
+    window.addEventListener("scroll", onScroll, true);
+    return () => { window.removeEventListener("mousedown", close); window.removeEventListener("keydown", close); window.removeEventListener("scroll", onScroll, true); };
+  }, [pos]);
+  const toggle = () => {
+    if (pos) return setPos(null);
+    const r = btn.current!.getBoundingClientRect();
+    const w = Math.min(320, window.innerWidth - 24);
+    setPos({ x: Math.max(12, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 12)), y: r.bottom + 8 > window.innerHeight - 200 ? r.top - 8 : r.bottom + 8, up: r.bottom + 8 > window.innerHeight - 200 });
+  };
+  return (
+    <>
+      <button ref={btn} type="button" className="info" aria-label={`Explain: ${title}`} aria-expanded={!!pos} onClick={toggle}>i</button>
+      {pos && (
+        <span className="info-pop" role="dialog" aria-label={title}
+          style={{ left: pos.x, top: pos.up ? undefined : pos.y, bottom: pos.up ? window.innerHeight - pos.y : undefined }}>
+          <b>{title}</b>
+          {t && <span>{t[1]}</span>}
+          {text && <span>{text}</span>}
+          <a href={`/guide.html#glossary`} target="_blank" rel="noreferrer">More in the guide ↗</a>
+        </span>
+      )}
+    </>
+  );
 }
+
 
 /* --- Reason prompt: any save that needs a reason opens this dialog (backlog rule 7) --- */
 const ReasonCtx = createContext<null>(null);
