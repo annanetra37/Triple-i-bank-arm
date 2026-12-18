@@ -102,7 +102,7 @@ footer code{background:rgba(255,255,255,.1);border-color:transparent;color:#fff}
       <div class="svc opt"><b>nightly</b><small>01:15 UTC backup and audit-chain check</small><span class="tag o">Optional · production</span></div>
       <div class="svc opt"><b>Bucket (S3 / R2)</b><small>File storage. Without it, files are kept in Postgres.</small><span class="tag o">Optional · production</span></div>
     </div>
-    <div class="note"><b>The one rule:</b> never set a <i>Root Directory</i> on a service. Every service builds from the repository root and points at its own <b>Railway config file</b> instead. Getting this wrong causes the Railpack error (see Troubleshooting).</div>
+    <div class="note"><b>The one rule: the service name decides the job.</b> Every service builds the same image. When it starts, it looks at its own name: a name with <code>web</code> runs the app, <code>worker</code> the background worker, <code>nightly</code> the nightly check, and anything else the API. So name your services <code>api</code>, <code>web</code>, <code>worker</code>, <code>nightly</code>, and don't set a Root Directory, a config file or a Dockerfile path anywhere.</div>
   </div>
 </section>
 
@@ -115,18 +115,19 @@ footer code{background:rgba(255,255,255,.1);border-color:transparent;color:#fff}
         <summary><span class="num"><span>1</span></span><span><b>Create the project and the database</b><small>New project from GitHub, then add Postgres</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
         <div class="body"><ol>
           <li>In Railway: <span class="click">New Project</span> → <span class="click">Deploy from GitHub repo</span> → choose <code>Triple-i-bank-arm</code>.</li>
-          <li>Railway creates a first service. The repository's root <code>railway.json</code> makes it build the <b>API</b>. Rename it: <span class="click">Settings</span> → Service name → <code>api</code>.</li>
+          <li>Railway creates a first service. Rename it: <span class="click">Settings</span> → Service name → <code>api</code>.</li>
           <li>In the project canvas: <span class="click">Create</span> → <span class="click">Database</span> → <span class="click">Add PostgreSQL</span>.</li>
           <li>Optional: <span class="click">Create</span> → <span class="click">Database</span> → <span class="click">Add Redis</span>.</li>
         </ol></div>
       </details>
 
       <details class="step" data-k="2">
-        <summary><span class="num"><span>2</span></span><span><b>Point each service at its config file</b><small>This is what tells Railway to use our Dockerfiles</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
+        <summary><span class="num"><span>2</span></span><span><b>Add the other services and name them</b><small>The name tells each service what to run</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
         <div class="body">
-          <p>For each extra service: <span class="click">Create</span> → <span class="click">GitHub Repo</span> → <code>Triple-i-bank-arm</code>. Then open it → <span class="click">Settings</span> → <span class="click">Config-as-code</span> → <b>Railway config file</b>, and paste the path:</p>
-          <table class="stack"><thead><tr><th>Service</th><th>Railway config file</th><th>Needed?</th></tr></thead><tbody id="svcrows"></tbody></table>
-          <div class="warn">Leave <b>Root Directory</b> empty on every service. Under <i>Build</i>, the builder should read <b>Dockerfile</b>, not Railpack.</div>
+          <p>For each extra service: <span class="click">Create</span> → <span class="click">GitHub Repo</span> → <code>Triple-i-bank-arm</code>. Then open it → <span class="click">Settings</span> → Service name, and type the name:</p>
+          <table class="stack"><thead><tr><th>Service name</th><th>What it runs</th><th>Needed?</th></tr></thead><tbody id="svcrows"></tbody></table>
+          <p>For <code>nightly</code> only: <span class="click">Settings</span> → <b>Cron Schedule</b> → <code>15 1 * * *</code> (01:15 UTC every night).</p>
+          <div class="warn">Leave <b>Root Directory</b> and <b>Config-as-code</b> empty, and don't add a <code>RAILWAY_DOCKERFILE_PATH</code> variable. To pick the job without renaming, add the variable <code>EMT_ROLE</code> = <code>api</code>, <code>web</code>, <code>worker</code> or <code>nightly</code>.</div>
         </div>
       </details>
 
@@ -155,11 +156,12 @@ footer code{background:rgba(255,255,255,.1);border-color:transparent;color:#fff}
       <details class="step" data-k="5">
         <summary><span class="num"><span>5</span></span><span><b>Deploy api, then web</b><small>And read the logs for the two lines that matter</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
         <div class="body"><ol>
-          <li>Deploy <code>api</code>. In <span class="click">Deployments</span> → the latest → <span class="click">Deploy Logs</span>, the pre-deploy step should print:
-            <pre class="log">INFO:emt.seed:Created admin you@yourbank.am
-INFO:emt.seed:Created library DEMO-2026.1</pre>
-            then the health check on <code>/health</code> turns green.</li>
-          <li>Deploy <code>web</code>. Its health check is also <code>/health</code>.</li>
+          <li>Deploy <code>api</code>. In <span class="click">Deployments</span> → the latest → <span class="click">Deploy Logs</span> you should see:
+            <pre class="log">Starting the toolkit as: api (service: api)
+INFO:emt.seed:Created admin you@yourbank.am
+INFO:     Application startup complete.</pre>
+            Its domain + <code>/health</code> shows <code>{"status":"ok"}</code>.</li>
+          <li>Deploy <code>web</code>. Its log starts with <code>Starting the toolkit as: web</code>. Its domain shows the green sign-in page, and its domain + <code>/health</code> shows <code>ok</code>.</li>
           <li>Optional: deploy <code>worker</code> and <code>nightly</code>.</li>
         </ol></div>
       </details>
@@ -184,19 +186,24 @@ INFO:emt.seed:Created library DEMO-2026.1</pre>
   <div class="wrap">
     <h2>Troubleshooting</h2>
     <details open>
+      <summary>The web address shows {"detail":"Not Found"} (and /health an error)</summary>
+      <div class="in">
+        <p><b>What it means:</b> that reply comes from the <b>API</b>. The web service is running as the API. On the <b>web</b> service:</p>
+        <ol>
+          <li><span class="click">Settings</span> → Service name must contain <code>web</code>. Or add the variable <code>EMT_ROLE</code> = <code>web</code>.</li>
+          <li>Remove old overrides: Config-as-code and Root Directory empty, no <code>RAILWAY_DOCKERFILE_PATH</code> variable.</li>
+          <li>Click the purple <span class="click">Deploy</span> button. The deploy log must start with <code>Starting the toolkit as: web</code>.</li>
+        </ol>
+      </div>
+    </details>
+    <details>
       <summary>“Railpack could not determine how to build the app” · “Script start.sh not found”</summary>
       <div class="in">
         <pre class="log">using build driver bundled railpack
   ↳ Found .dockerignore file, applying filters
   ⚠ Script start.sh not found
   ✖ Railpack could not determine how to build the app.</pre>
-        <p><b>What happened:</b> the service had no config file, so Railway fell back to its automatic builder on the repository root. The root holds several apps (api, web, engine…), so Railpack could not guess which one to build. The repository now has a root <code>railway.json</code>, so a fresh service builds the API. To fix an existing service:</p>
-        <ol>
-          <li>Open the failing service → <span class="click">Settings</span> → <span class="click">Config-as-code</span> → <b>Railway config file</b>.</li>
-          <li>Enter <code>/api/railway.json</code> (for the web service: <code>/web/railway.json</code>).</li>
-          <li>Check that <b>Root Directory</b> is empty and the builder shows <b>Dockerfile</b>.</li>
-          <li>Click <span class="click">Deploy</span>, or push any commit.</li>
-        </ol>
+        <p><b>What happened:</b> Railway used its automatic builder because the repository had no build settings at its root. It now has a root <code>railway.json</code> and <code>Dockerfile</code>, so this only happens on an old commit. Check that <b>Root Directory</b> is empty, then deploy again from the latest <code>main</code>.</p>
       </div>
     </details>
     <details>
@@ -204,7 +211,7 @@ INFO:emt.seed:Created library DEMO-2026.1</pre>
       <div class="in"><p><code>API_URL</code> on <b>web</b> must be the API's public <code>https://</code> address, and <code>CORS_ORIGINS</code> on <b>api</b> must be the web's public <code>https://</code> address. Fix both and redeploy both.</p></div>
     </details>
     <details>
-      <summary>API fails at pre-deploy with a database error</summary>
+      <summary>API fails at start with a database error</summary>
       <div class="in"><p><code>DATABASE_URL</code> is missing or does not reference the database. Set it to <code>${{Postgres.DATABASE_URL}}</code> (both <code>postgres://</code> and <code>postgresql://</code> work).</p></div>
     </details>
     <details open>
@@ -239,11 +246,12 @@ INFO:emt.seed:Created library DEMO-2026.1</pre>
   <div class="wrap">
     <h2>Checked before handing over</h2>
     <ul class="ok-list">
-      <li>The API image builds, runs the migrations and the seed on an empty Postgres, answers <code>/health</code> and accepts a login.</li>
-      <li>The web image builds, serves the app, the guide, fonts and <code>/health</code>, and writes its config from <code>API_URL</code>.</li>
+      <li>The single image builds and picks its job from the service name alone.</li>
+      <li>As <code>api</code>: runs the migrations and the seed on an empty Postgres, answers <code>/health</code> and accepts a login.</li>
+      <li>As <code>web</code>: serves the app, the guide and <code>/health</code>, and writes its config from <code>API_URL</code>. As <code>nightly</code>: checks the audit chain and exits.</li>
       <li>Automated checks (tests, linting, type checks, dependency scans) run on every push in GitHub.</li>
     </ul>
-    <p class="note">Not checked: a deployment on Railway itself. Railway's interface changes from time to time; if a button has moved, the setting names above (Config-as-code, Root Directory, Generate Domain, Variables) are what to look for.</p>
+    <p class="note">Not checked: a deployment on Railway itself. Railway's interface changes from time to time; if a button has moved, the setting names above (Service name, Root Directory, Generate Domain, Variables, Cron Schedule) are what to look for.</p>
   </div>
 </section>
 
@@ -253,8 +261,8 @@ INFO:emt.seed:Created library DEMO-2026.1</pre>
 {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const SVC = [["api","/api/railway.json","Required"],["web","/web/railway.json","Required"],["worker","/worker/railway.json","Optional (with Redis)"],["nightly","/nightly/railway.json","Optional (production)"]];
-$("svcrows").innerHTML = SVC.map(([n, p, r]) => `<tr><td><b>${n}</b></td><td><div class="val"><code>${p}</code><button class="copy" data-copy="${p}">Copy</button></div></td><td>${r}</td></tr>`).join("");
+const SVC = [["api","The back end (created in step 1)","Required"],["web","The app people open","Required"],["worker","Background engine runs","Optional (with Redis)"],["nightly","Nightly audit check and backup","Optional (production)"]];
+$("svcrows").innerHTML = SVC.map(([n, p, r]) => `<tr><td><div class="val"><code>${n}</code><button class="copy" data-copy="${n}">Copy</button></div></td><td>${p}</td><td>${r}</td></tr>`).join("");
 const V = {
   api: [
     ["DATABASE_URL","${{Postgres.DATABASE_URL}}","Connects to the database"],
