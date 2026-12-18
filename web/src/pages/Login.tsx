@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, tokens } from "../api";
 import { Brand } from "../components/Brand";
+import { PasswordInput } from "../components/ui";
 import { PHASES } from "../journey";
 
 export default function Login() {
@@ -45,7 +46,7 @@ export default function Login() {
           {err && <div className="alert err" role="alert">{err}</div>}
           <form onSubmit={submit}>
             <div className="field"><label htmlFor="email">Email</label><input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-            <div className="field"><label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+            <div className="field"><label htmlFor="pw">Password</label><PasswordInput id="pw" autoComplete="current-password" value={password} onChange={setPassword} required /></div>
             {need2fa && <div className="field"><label htmlFor="totp">Two-factor code (authenticator app)</label><input id="totp" inputMode="numeric" value={totp} onChange={(e) => setTotp(e.target.value)} autoFocus /></div>}
             <button className="primary big" type="submit" style={{ width: "100%" }}>Sign in</button>
           </form>

@@ -54,7 +54,13 @@ export async function api<T = any>(path: string, opts: Opts = {}, retried = fals
   let body: any = undefined;
   if (opts.form) body = opts.form;
   else if (opts.body !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opts.body); }
-  const res = await fetch(`${API_URL}${path}`, { method: opts.method || (body ? "POST" : "GET"), headers, body });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { method: opts.method || (body ? "POST" : "GET"), headers, body });
+  } catch {
+    throw new ApiError(0, "Cannot reach the server. Check your internet connection and try again. "
+      + "If it keeps happening, the toolkit's back end is down or not connected: tell your administrator.");
+  }
   if (res.status === 401 && !retried && path !== "/auth/login" && (await refreshTokens())) {
     return api<T>(path, opts, true);
   }

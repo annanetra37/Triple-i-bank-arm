@@ -68,7 +68,6 @@ Railway fills in the value.
 |---|---|
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
 | `JWT_SECRET` *(optional)* | leave it out: the app generates a strong secret once and keeps it in the database. If you set one, use 32+ random characters |
-| `CORS_ORIGINS` | `https://${{web.RAILWAY_PUBLIC_DOMAIN}}` |
 | `ADMIN_EMAIL` | the first administrator's email (used only while no user exists) |
 | `ADMIN_PASSWORD` | a strong temporary password; change it after the first login |
 | `SEED_DEMO` | `true` for a test environment (adds the fictional Demo Bank), `false` for production |
@@ -80,7 +79,10 @@ Railway fills in the value.
 
 | Variable | Value |
 |---|---|
-| `API_URL` | `https://${{api.RAILWAY_PUBLIC_DOMAIN}}` |
+| `API_URL` | `https://${{api.RAILWAY_PUBLIC_DOMAIN}}` (with or without `https://`; for example `https://api-production-xxxx.up.railway.app`) |
+
+The browser only talks to the web address: the web service forwards everything under `/api` to
+`API_URL`. So the API needs no `CORS_ORIGINS`, and `<web domain>/api/health` shows whether the link works.
 
 **worker** and **nightly**: the same `DATABASE_URL`, `REDIS_URL` and bucket variables as `api`
 (and `JWT_SECRET` if you set one). Tip: put the shared ones in **Project Settings → Shared Variables** and reference them.
@@ -115,10 +117,15 @@ Railway used its automatic builder instead of the Dockerfile. The repository roo
 `railway.json` and a `Dockerfile`, so this only happens on an old commit: redeploy from the latest
 `main`. Check that Root Directory is empty.
 
-### Build passes but the web app shows "Failed to fetch" or cannot sign in
+### Sign-in says "Failed to fetch", "Cannot reach the server" or "The web service has no API_URL"
 
-`API_URL` on `web` must be the API's public `https://` address, and `CORS_ORIGINS` on `api` must be the
-web's public `https://` address. Change them and redeploy both.
+The web service cannot pass requests on to the API. Open `<web domain>/api/health`:
+
+- `{"status":"ok"}`: the link works; redeploy web so it runs the latest code, then sign in again.
+- "The web service has no API_URL": web service → **Variables** → `API_URL` = the api service's address
+  (Settings → Networking of the api service shows it), then **Deploy**.
+- "cannot reach the API at …": the address in `API_URL` is wrong, or the api service is not running
+  (check its own domain + `/health`).
 
 ### API deploy fails at start with a database error
 
@@ -189,5 +196,5 @@ and the first-admin seed at start.
 
 The root image was built and run locally once per role, with only the service name set:
 `api` ran the migrations and the seed against an empty Postgres, passed `/health` and accepted a login;
-`web` served the app, the guide and `/health`, and wrote `config.js` from `API_URL`; `nightly` checked
+`web` served the app, the guide and `/health`, and forwarded `/api` (sign-in, upload and download) to the API; `nightly` checked
 the audit chain and exited; `worker` started and asked for `REDIS_URL`.

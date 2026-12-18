@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { ROLE_LABELS, useAuth } from "../auth";
-import { ErrorBox } from "../components/ui";
+import { ErrorBox, PasswordInput } from "../components/ui";
 
 export default function Account() {
   const { me } = useAuth();
@@ -22,8 +22,8 @@ export default function Account() {
         <div className="card">
           <h3>Change password</h3>
           <ErrorBox error={change.error} />{change.isSuccess && <div className="alert ok">Password changed.</div>}
-          <div className="field"><label>Current password</label><input type="password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></div>
-          <div className="field"><label>New password (10+ characters)</label><input type="password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></div>
+          <div className="field"><label htmlFor="pw-cur">Current password</label><PasswordInput id="pw-cur" autoComplete="current-password" value={pw.current_password} onChange={(v) => setPw({ ...pw, current_password: v })} /></div>
+          <div className="field"><label htmlFor="pw-new">New password (10+ characters)</label><PasswordInput id="pw-new" autoComplete="new-password" value={pw.new_password} onChange={(v) => setPw({ ...pw, new_password: v })} /></div>
           <button className="primary" onClick={() => change.mutate()}>Change password</button>
         </div>
         <div className="card">
