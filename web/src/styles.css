@@ -268,3 +268,11 @@ a.sh-card:hover { border-color: var(--brand-2); }
   .sf-link { max-width: none; } .sf-nav { flex-direction: column; } .sf-link.next { text-align: left; }
 }
 @media (prefers-reduced-motion: no-preference) { .jdot, .sh-card, .sf-link, button { transition: background .15s, border-color .15s, transform .15s; } }
+
+/* ---------- password show/hide ---------- */
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 46px; }
+.pw-wrap input::-ms-reveal { display: none; }
+.pw-eye { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 38px; height: 34px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted, #526052); border-radius: 6px; cursor: pointer; }
+.pw-eye:hover, .pw-eye[aria-pressed="true"] { color: var(--brand); background: rgba(0, 55, 0, .06); }
+.pw-eye:focus-visible { outline: 2px solid var(--mint); outline-offset: 0; }
