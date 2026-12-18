@@ -6,11 +6,11 @@ An interactive version of this page (checklist, copy buttons, troubleshooting) i
 ## How the pieces fit
 
 ```
-GitHub repo ──► Railway project
-                 ├── api       FastAPI back end      (api/Dockerfile)   public domain
-                 ├── web       React front end       (web/Dockerfile)   public domain  ◄── users open this
-                 ├── worker    background engine runs (api/Dockerfile, optional)
-                 ├── nightly   01:15 UTC backup + audit check (api/Dockerfile, cron, optional)
+GitHub repo ──► Railway project   (every service builds the same image from the root Dockerfile)
+                 ├── api       FastAPI back end                    public domain
+                 ├── web       React front end + guide             public domain  ◄── users open this
+                 ├── worker    background engine runs              (optional)
+                 ├── nightly   01:15 UTC backup + audit check      (optional, cron)
                  ├── Postgres  database (Railway plugin)
                  └── Redis     job queue (Railway plugin, optional)
 ```
@@ -19,31 +19,39 @@ GitHub repo ──► Railway project
 without a bucket, uploaded files are stored in Postgres. Add `worker`, `nightly`, Redis and a bucket
 when you go to production.
 
-The repository is a monorepo. Every service is built **from the repository root** (the API image also
-needs the `engine/` folder), so **never set a Root Directory** on a service. Instead, each service points
-at its own config file. That is the one setting people miss (see troubleshooting below).
+**One image, four jobs.** The root `railway.json` builds the root `Dockerfile` for every service. When a
+service starts, `start.sh` decides what it is from the **service name**:
+
+| Service name contains | It runs |
+|---|---|
+| `web` or `front` | the web app (sign-in page, app, `/guide.html`) |
+| `worker` | the background engine worker |
+| `nightly`, `cron` or `backup` | the nightly audit check and backup, then exits |
+| anything else | the API (runs database migrations and the first-admin seed, then starts) |
+
+To choose explicitly, add the variable `EMT_ROLE` = `api`, `web`, `worker` or `nightly` to a service.
+You never need to set a Root Directory, a config file path or a Dockerfile path.
 
 ## Step 1: Create the project and the database
 
 1. Railway → **New Project** → **Deploy from GitHub repo** → choose `Triple-i-bank-arm`.
-   Railway creates a first service from the repo. Because the repository root has a `railway.json`, this
-   first service builds the **API**. Rename it to `api` (Settings → Service name).
+   Rename the service it creates to `api` (Settings → Service name).
 2. In the project: **Create → Database → Add PostgreSQL**.
 3. Optional: **Create → Database → Add Redis**.
 
 ## Step 2: Add the web service (and the optional ones)
 
-For each extra service: **Create → GitHub Repo → Triple-i-bank-arm**, then open the new service →
-**Settings → Config-as-code → Railway config file** and enter the path:
+For each extra service: **Create → GitHub Repo → Triple-i-bank-arm**, then rename it (Settings →
+Service name):
 
-| Service name | Railway config file | What it does |
-|---|---|---|
-| `api` | `/api/railway.json` (or leave empty: the root `railway.json` is the API) | FastAPI. Pre-deploy runs `alembic upgrade head` and the seed; health check `/health` |
-| `web` | `/web/railway.json` | Builds the React app and serves it, plus the guide at `/guide.html`; health check `/health` |
-| `worker` *(optional)* | `/worker/railway.json` | Runs engine jobs from Redis (`python -m app.worker`) |
-| `nightly` *(optional)* | `/nightly/railway.json` | Cron at 01:15 UTC: verifies the audit hash chain and uploads a database dump to the bucket |
+| Service name | Extra settings |
+|---|---|
+| `web` | none |
+| `worker` *(optional)* | none |
+| `nightly` *(optional)* | Settings → **Cron Schedule** `15 1 * * *` (01:15 UTC) |
 
-Do **not** set "Root Directory" for any of them.
+Do **not** set a Root Directory, a config file or `RAILWAY_DOCKERFILE_PATH`. If you set one earlier,
+remove it. Click the purple **Deploy** button at the top of the canvas to apply changes.
 
 ## Step 3: Public domains
 
@@ -81,9 +89,10 @@ Secrets live only in Railway variables, never in the repository.
 
 ## Step 5: Deploy and check
 
-1. Deploy `api` first. In its deploy logs you should see the pre-deploy step print
-   `Created admin …`, then the health check pass.
-2. Deploy `web`. Open its domain: you get the green Triple I sign-in page.
+1. Deploy `api` first. Its deploy logs start with `Starting the toolkit as: api`, then
+   `Created admin …` and `Application startup complete`. Its domain + `/health` shows `{"status":"ok"}`.
+2. Deploy `web`. Its logs start with `Starting the toolkit as: web`. Open its domain: you get the
+   green Triple I sign-in page, and its domain + `/health` shows `ok`.
 3. Sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. The one-minute tour opens.
 4. Account → set up two-factor authentication (required for Admin and Lead reviewer), and change the
    password.
@@ -91,23 +100,27 @@ Secrets live only in Railway variables, never in the repository.
 
 ## Troubleshooting
 
+### The web domain shows `{"detail":"Not Found"}` (and `/health` an error)
+
+That page is the **API** answering: the web service is running as the API. Check, on the web service:
+
+1. **Service name** contains `web` (Settings → Service name), or add the variable `EMT_ROLE` = `web`.
+2. **No old overrides:** Settings → Config-as-code is empty, Root Directory is empty, and there is no
+   `RAILWAY_DOCKERFILE_PATH` variable. Delete them if present.
+3. Click the purple **Deploy** button. The deploy logs must start with `Starting the toolkit as: web`.
+
 ### "Railpack could not determine how to build the app" / "Script start.sh not found"
 
-Railway used its automatic builder (Railpack) on the repository root instead of our Dockerfiles. It
-happens when a service has no config file and no root `railway.json`. The repository now has a root
-`railway.json`, so a fresh service builds the API. To fix an existing service:
-
-1. Open the failing service → **Settings → Config-as-code → Railway config file**.
-2. Enter `/api/railway.json` (or `/web/railway.json` for the web service, and so on).
-3. Check that **Root Directory** is empty and **Builder** shows *Dockerfile*.
-4. **Deploy** again (or push a commit).
+Railway used its automatic builder instead of the Dockerfile. The repository root now has a
+`railway.json` and a `Dockerfile`, so this only happens on an old commit: redeploy from the latest
+`main`. Check that Root Directory is empty.
 
 ### Build passes but the web app shows "Failed to fetch" or cannot sign in
 
 `API_URL` on `web` must be the API's public `https://` address, and `CORS_ORIGINS` on `api` must be the
 web's public `https://` address. Change them and redeploy both.
 
-### API deploy fails at pre-deploy with a database error
+### API deploy fails at start with a database error
 
 `DATABASE_URL` is missing or does not reference the Postgres service. Set it to
 `${{Postgres.DATABASE_URL}}`. Both `postgres://` and `postgresql://` forms are accepted.
@@ -168,10 +181,13 @@ GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO emt_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_events FROM emt_app;
 ```
 
-Keep the owner role for migrations (pre-deploy) and point `DATABASE_URL` of the running services at `emt_app`.
+Point `DATABASE_URL` of the running services at `emt_app`, and give the api service
+`MIGRATION_DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (the owner), which it uses only for migrations
+and the first-admin seed at start.
 
 ## Verified
 
-Both images were built and run locally from this repository: the API image ran the migrations and the
-seed against an empty Postgres, passed `/health` and accepted a login; the web image served the app,
-the guide, `journey.js`, the fonts and `/health`, and wrote `config.js` from `API_URL`.
+The root image was built and run locally once per role, with only the service name set:
+`api` ran the migrations and the seed against an empty Postgres, passed `/health` and accepted a login;
+`web` served the app, the guide and `/health`, and wrote `config.js` from `API_URL`; `nightly` checked
+the audit chain and exited; `worker` started and asked for `REDIS_URL`.
