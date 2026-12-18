@@ -207,8 +207,13 @@ INFO:     Application startup complete.</pre>
       </div>
     </details>
     <details>
-      <summary>The app loads but sign-in fails (“Failed to fetch”)</summary>
-      <div class="in"><p><code>API_URL</code> on <b>web</b> must be the API's public <code>https://</code> address, and <code>CORS_ORIGINS</code> on <b>api</b> must be the web's public <code>https://</code> address. Fix both and redeploy both.</p></div>
+      <summary>Sign-in says “Failed to fetch”, “Cannot reach the server” or “no API_URL”</summary>
+      <div class="in"><p>The web service cannot pass requests on to the API. Open your web address followed by <code>/api/health</code>:</p>
+        <ul>
+          <li><code>{"status":"ok"}</code>: the link works. Redeploy <b>web</b> so it runs the latest code, then sign in again.</li>
+          <li>“The web service has no API_URL”: <b>web</b> → <span class="click">Variables</span> → <code>API_URL</code> = the api service's address (shown in the api service's Settings → Networking), then <span class="click">Deploy</span>.</li>
+          <li>“cannot reach the API at …”: the address in <code>API_URL</code> is wrong, or the api service is down (open its own address + <code>/health</code>).</li>
+        </ul></div>
     </details>
     <details>
       <summary>API fails at start with a database error</summary>
@@ -248,7 +253,7 @@ INFO:     Application startup complete.</pre>
     <ul class="ok-list">
       <li>The single image builds and picks its job from the service name alone.</li>
       <li>As <code>api</code>: runs the migrations and the seed on an empty Postgres, answers <code>/health</code> and accepts a login.</li>
-      <li>As <code>web</code>: serves the app, the guide and <code>/health</code>, and writes its config from <code>API_URL</code>. As <code>nightly</code>: checks the audit chain and exits.</li>
+      <li>As <code>web</code>: serves the app, the guide and <code>/health</code>, and passes <code>/api</code> (sign-in, uploads, downloads) on to the API. As <code>nightly</code>: checks the audit chain and exits.</li>
       <li>Automated checks (tests, linting, type checks, dependency scans) run on every push in GitHub.</li>
     </ul>
     <p class="note">Not checked: a deployment on Railway itself. Railway's interface changes from time to time; if a button has moved, the setting names above (Service name, Root Directory, Generate Domain, Variables, Cron Schedule) are what to look for.</p>
@@ -266,14 +271,13 @@ $("svcrows").innerHTML = SVC.map(([n, p, r]) => `<tr><td><div class="val"><code>
 const V = {
   api: [
     ["DATABASE_URL","${{Postgres.DATABASE_URL}}","Connects to the database"],
-    ["CORS_ORIGINS","https://${{web.RAILWAY_PUBLIC_DOMAIN}}","Only the web app may call the API"],
     ["ADMIN_EMAIL","you@yourbank.am","First administrator (used once, while no user exists)"],
     ["ADMIN_PASSWORD","(a strong temporary password)","Change it after the first sign-in"],
     ["SEED_DEMO","true","Adds the fictional Demo Bank to practise on. false in production"],
     ["ENVIRONMENT","staging","staging or production"],
     ["REDIS_URL","${{Redis.REDIS_URL}}","Optional: only if you added Redis"],
   ],
-  web: [["API_URL","https://${{api.RAILWAY_PUBLIC_DOMAIN}}","Where the app finds the API"]],
+  web: [["API_URL","https://${{api.RAILWAY_PUBLIC_DOMAIN}}","The api service's address. The web service passes sign-in and all data on to it, so the browser needs only the web address"]],
   worker: [["DATABASE_URL","${{Postgres.DATABASE_URL}}","Same database"],["REDIS_URL","${{Redis.REDIS_URL}}","Job queue"]],
   nightly: [["DATABASE_URL","${{Postgres.DATABASE_URL}}","Database to back up"],["S3_BUCKET","your-bucket","Where backups go (plus the other four S3_/AWS_ variables)"]],
 };
