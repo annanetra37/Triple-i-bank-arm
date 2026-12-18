@@ -21,11 +21,11 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 | Story | Status | Note |
 |---|---|---|
 | 0.1 Repository and CI | ✅ | `web/ api/ worker/ engine/ library/ tests/ docs/`; GitHub Actions: ruff, mypy (engine), tsc, tests, migration up/down/check, pip-audit, npm audit; pre-commit config |
-| 0.2 Railway environments | 🟡 | Dockerfiles + `railway.json` per service plus a root `railway.json` (API) so Railway never falls back to Railpack; pre-deploy migrations, `/health`. Both images built and run locally (migrations, seed, health, login). Staging/production environments are created in the Railway UI (see DEPLOY_RAILWAY.md); not yet confirmed on Railway itself |
+| 0.2 Railway environments | 🟡 | One root image for every service; the service name (or `EMT_ROLE`) picks api, web, worker or nightly. The API runs migrations and the seed at start; the web service forwards `/api` to the API (no CORS setup). api and web are running on Railway; the separate staging and production environments are not set up yet |
 | 0.3 File storage | 🟡 | S3/R2 with per-tenant prefixes and signed download URLs; uploads go through the API (server computes SHA-256) rather than signed upload URLs; Postgres fallback when no bucket |
 | 0.4 Backups and restore | 🟡 | Nightly pg_dump to bucket with 35-day retention (`nightly` cron); restore procedure documented; restore not yet tested on staging |
 | 0.5 Monitoring and errors | 🟡 | JSON logs with request_id and user_id; Sentry not wired (needs the account: open input) |
-| 0.6 Security baseline | 🟡 | API refuses to start on Railway with a missing or short `JWT_SECRET`; HTTPS (Railway), short-lived JWT + refresh, lockout after 5 failures, CORS restricted, vulnerability scans in CI, secrets in variables. No separate rate limiter beyond lockout |
+| 0.6 Security baseline | 🟡 | JWT secret from `JWT_SECRET` or generated once and stored in the database; HTTPS (Railway), short-lived JWT + refresh, lockout after 5 failures, same-origin API via the web service, vulnerability scans in CI, secrets in variables. No separate rate limiter beyond lockout |
 
 ## Epic 1: Identity, tenancy and permissions
 | Story | Status | Note |
