@@ -117,7 +117,16 @@ web's public `https://` address. Change them and redeploy both.
 The service has no database address. Open the service → **Variables** → **New Variable**:
 `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (if your database service has another name, use that
 name instead of `Postgres`). Redeploy. A log that ends in `input_value={}` means *no* variables reached
-the service: check you added them to this service (not only to another one) and redeployed.
+the service. Check:
+
+1. **A database exists:** the canvas shows a Postgres box (else **+ Create → Database → PostgreSQL**).
+2. **Right service:** add the variable to the service whose logs show the error; api, worker and
+   nightly each need their own `DATABASE_URL`.
+3. **Applied:** Railway holds variable changes until you click the **Deploy** button at the top of
+   the canvas ("Apply N changes").
+4. **Resolved:** the eye icon next to `DATABASE_URL` must show a `postgresql://…` address. If it is
+   empty, the name inside `${{…}}` does not match the database service (the app then says
+   "DATABASE_URL is empty").
 
 ### "JWT_SECRET must be set…" or "JWT_SECRET is too short"
 

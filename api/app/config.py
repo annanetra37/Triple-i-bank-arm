@@ -44,10 +44,16 @@ class Settings(BaseSettings):
     def _check_deployment_settings(self) -> "Settings":
         if not self.deployed:
             return self
+        if not self.database_url.strip():
+            raise ValueError(
+                "DATABASE_URL is empty. Its reference names a service that does not exist: in Railway "
+                "check the exact name of your Postgres service (top of its page) and set "
+                "DATABASE_URL = ${{<that name>.DATABASE_URL}} on this service, then click Deploy."
+            )
         if self.database_url == DEFAULT_DATABASE_URL:
             raise ValueError(
                 "DATABASE_URL is not set. In Railway open this service -> Variables -> New Variable: "
-                "DATABASE_URL = ${{Postgres.DATABASE_URL}} (use your Postgres service's name), then redeploy."
+                "DATABASE_URL = ${{Postgres.DATABASE_URL}} (use your Postgres service's name), then click Deploy to apply the change."
             )
         if self.jwt_secret is not None and len(self.jwt_secret.strip()) < 32:
             raise ValueError(
