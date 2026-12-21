@@ -139,6 +139,15 @@ def main() -> None:
     ok = verify()
     ok = backup() and ok
     bucket_check()
+    try:
+        from . import reminders
+
+        with SessionLocal() as db:
+            audit.set_context(db, audit.AuditContext(user_email="system:nightly"))
+            sent = sum(r["reminded"] for r in reminders.run_all(db))
+        log.info("Overdue-request reminders: %s", sent)
+    except Exception:  # reminders must never stop the backup job
+        log.exception("Reminders failed")
     if not ok and sentry:
         import sentry_sdk
 

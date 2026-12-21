@@ -402,3 +402,13 @@ def archive_citation(cid: uuid.UUID, user: User = Depends(current_user), db: Ses
     return {"ok": True}
 
 
+
+
+@router.post("/engagements/{eid}/reminders")
+def send_reminders(eid: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Send overdue-request reminders to the bank now (US-5.8); the nightly job does it automatically."""
+    from .. import reminders
+
+    eng = engagement_for(db, user, eid, "edit_inputs")
+    r = reminders.send_for_engagement(db, eng, force=True)
+    return r | {"email_enabled": mailer.email_enabled()}
