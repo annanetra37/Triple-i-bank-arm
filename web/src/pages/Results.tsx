@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmt } from "../api";
 import { useAuth } from "../auth";
@@ -10,7 +11,8 @@ export default function Results() {
   const { has } = useAuth();
   const qc = useQueryClient();
   const runs = useQuery({ queryKey: ["runs", eid], queryFn: () => api<any[]>(`/engagements/${eid}/runs`), refetchInterval: (q) => (q.state.data?.some((r: any) => r.status === "queued") ? 1500 : false) });
-  const [runId, setRunId] = useState<string>("");
+  const [params] = useSearchParams();
+  const [runId, setRunId] = useState<string>(params.get("run") || "");
   useEffect(() => { if (runs.data?.length && !runs.data.some((r) => r.id === runId)) setRunId(runs.data[0].id); }, [runs.data, runId]);
   const run = useQuery({ queryKey: ["run", runId], queryFn: () => api(`/runs/${runId}`), enabled: !!runId && runs.data?.find((r) => r.id === runId)?.status === "done" });
   const start = useMutation({ mutationFn: () => api(`/engagements/${eid}/runs`, { method: "POST" }), onSuccess: (r: any) => { setRunId(r.id); qc.invalidateQueries({ queryKey: ["runs", eid] }); qc.invalidateQueries({ queryKey: ["dashboard", eid] }); } });

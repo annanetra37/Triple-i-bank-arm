@@ -130,3 +130,17 @@ def test_run_engine_is_deterministic_and_checks():
     assert [c["code"] for c in a["checks"]] == []
     snap["rows"][0]["side"] = "opportunity"
     assert any(c["code"] == "Q05" for c in run_engine(snap)["checks"])
+
+
+def test_rationale_placeholders_render_from_the_run():
+    from emt_engine import render_text
+
+    results = {"rows": [{"row_id": "r1", "code": "K01-R", "candidate_code": "K01", "side": "risk", "score": 3.456,
+                         "rating": "High", "likelihood_chosen": 3.2, "magnitude": 3.7, "chosen_horizon": "Medium",
+                         "name": "Floods", "distance_to_high": 0}],
+               "ratings": {"High": 5, "Medium": 7, "Low": 1}, "funnel": {"universe": 75}}
+    snap = {"rows": [{"id": "r1", "financial": 3}], "parameters": {"financial_anchor_pct_pbt": {"3": 2.5}}}
+    text, unknown = render_text("Score {row.score} ({row.rating}), about {pct_pbt} of PBT; K01 is {K01.rating}; "
+                                "{ratings.High} High of {funnel.universe}; {nope.score}", results, snap, "r1")
+    assert text == "Score 3.46 (High), about 2.5% of PBT; K01 is High; 5 High of 75; {nope.score}"
+    assert unknown == ["{nope.score}"]

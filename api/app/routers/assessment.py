@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from emt_engine import distance_to_high, layer2_strength, layer3_outcome, score_row, suggested_verdict
+from emt_engine import distance_to_high, layer2_strength, layer3_outcome, render_text, run_engine, score_row, suggested_verdict
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -323,7 +323,6 @@ class RowIn(BaseModel):
     rationale: str | None = None
     provisional: bool | None = None
     provisional_reason: str | None = None
-    funding_sources: list[str] | None = None
     linked_request_codes: list[str] | None = None
     row_version: int | None = None
 
@@ -355,6 +354,21 @@ def update_row(rid: uuid.UUID, body: RowIn, user: User = Depends(current_user), 
     apply(r, data, set(RowIn.model_fields) - {"row_version"})
     db.flush()
     return to_dict(r)
+
+
+class RenderIn(BaseModel):
+    text: str
+    row_id: uuid.UUID | None = None
+
+
+@router.post("/engagements/{eid}/render-text")
+def render_preview(eid: uuid.UUID, body: RenderIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Show a rationale with its placeholders filled from the current inputs (US-11.8)."""
+    eng = engagement_for(db, user, eid)
+    snap = build_snapshot(db, eng)
+    results = run_engine(snap)
+    text, unknown = render_text(body.text, results, snap, str(body.row_id) if body.row_id else None)
+    return {"text": text, "unknown": unknown}
 
 
 class PreviewIn(BaseModel):

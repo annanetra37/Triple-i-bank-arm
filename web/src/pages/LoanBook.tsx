@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fmt } from "../api";
 import { useEngagement } from "../hooks";
 import { ErrorBox, Tabs, Info } from "../components/ui";
+import Funding from "../components/Funding";
 
 export default function LoanBook() {
   const { eid, approved } = useEngagement();
@@ -90,6 +91,7 @@ export default function LoanBook() {
           {ds.data!.length > 1 && <p className="small muted">Earlier versions: {ds.data!.slice(1).map((d) => `v${d.version_no} (${fmt.d(d.created_at)})`).join(", ")}</p>}
         </>
       )}
+      <Funding eid={eid} readOnly={approved(8)} />
     </>
   );
 }

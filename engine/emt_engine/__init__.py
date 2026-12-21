@@ -11,6 +11,7 @@ from .layers import layer2_strength, layer3_outcome, suggested_verdict
 from .params import DEFAULT_PARAMETERS, validate_parameters
 from .run import ENGINE_VERSION, run_engine, snapshot_hash
 from .scoring import distance_to_high, score_row
+from .text import render as render_text
 
 __all__ = [
     "DEFAULT_PARAMETERS",
@@ -24,4 +25,5 @@ __all__ = [
     "run_engine",
     "ENGINE_VERSION",
     "snapshot_hash",
+    "render_text",
 ]

@@ -38,7 +38,8 @@ def test_subtopic_follows_its_lead_candidate(client, admin):
     eid = eng["id"]
     topics = client.get(f"/engagements/{eid}/topics", headers=admin).json()["topics"]
     lead = next(t for t in topics if t["candidate_id"] and t["is_lead"])
-    sub = next(t for t in topics if t["id"] != lead["id"] and t["verdict"] != "Merge" and t["l1_result"] == "Pass")
+    sub = next(t for t in topics if t["id"] != lead["id"] and t["verdict"] != "Merge" and t["l1_result"] == "Pass"
+               and not t["is_lead"])
     r = client.patch(f"/assessments/{sub['id']}", json={"verdict": "Merge", "merge_target_code": lead["code"],
                      "row_version": sub["row_version"]}, headers={**admin, "X-Reason": "Part of the lead topic"})
     assert r.status_code == 200, r.text

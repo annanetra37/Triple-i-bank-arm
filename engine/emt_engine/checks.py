@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 from .params import SIGNALS, validate_parameters
+from .text import render
 
 # A digit typed close to a score word, e.g. "score of 8.7" or "rated 12 (High)".
 _SCORE_WORDS = r"(score[sd]?|rating|rated|likelihood|magnitude|high|medium|low|pbt)"
@@ -53,6 +54,15 @@ def run_checks(snapshot: dict, results: dict | None = None) -> list[dict]:
                     f"{field.replace('_', ' ').capitalize()} contains typed numbers next to score words "
                     f"({'; '.join(hits[:3])}). Use placeholders such as {{row.score}}.",
                     "scoring_row", r["id"], r.get("code")))
+
+        if results is not None:
+            for field in ("rationale", "event_description"):
+                _, unknown = render(r.get(field), results, snapshot, r["id"])
+                if unknown:
+                    issues.append(_issue("Q01", "warning",
+                        f"{field.replace('_', ' ').capitalize()} has placeholders the toolkit does not know "
+                        f"({', '.join(unknown[:3])}); they will be exported as typed.",
+                        "scoring_row", r["id"], r.get("code")))
 
     # Q02: weight sets must sum to 100%.
     for p in validate_parameters(params):
