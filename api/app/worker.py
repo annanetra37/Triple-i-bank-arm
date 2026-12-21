@@ -7,11 +7,13 @@ import logging
 from redis import Redis
 from rq import Queue, Worker
 
+from . import monitoring
 from .config import get_settings
 
 
 def main():
     logging.basicConfig(level=logging.INFO)
+    monitoring.init("worker")
     url = get_settings().redis_url
     if not url:
         raise SystemExit("REDIS_URL is not set: the worker needs Redis")

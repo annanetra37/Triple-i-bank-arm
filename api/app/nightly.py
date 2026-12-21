@@ -17,7 +17,7 @@ import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
 
-from . import audit
+from . import audit, monitoring
 from .config import get_settings
 from .db import SessionLocal
 
@@ -135,9 +135,15 @@ def backup() -> bool:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
+    sentry = monitoring.init("nightly")
     ok = verify()
     ok = backup() and ok
     bucket_check()
+    if not ok and sentry:
+        import sentry_sdk
+
+        sentry_sdk.capture_message("Nightly check failed: audit chain, backup or restore check", level="error")
+        sentry_sdk.flush(10)
     sys.exit(0 if ok else 1)
 
 

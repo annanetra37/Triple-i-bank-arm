@@ -21,16 +21,16 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 | Story | Status | Note |
 |---|---|---|
 | 0.1 Repository and CI | ✅ | `web/ api/ worker/ engine/ library/ tests/ docs/`; GitHub Actions: ruff, mypy (engine), tsc, tests, migration up/down/check, pip-audit, npm audit; pre-commit config |
-| 0.2 Railway environments | 🟡 | One root image for every service; the service name (or `EMT_ROLE`) picks api, web, worker or nightly. The API runs migrations and the seed at start; the web service forwards `/api` to the API (no CORS setup). api and web are running on Railway; the separate staging and production environments are not set up yet |
-| 0.3 File storage | 🟡 | S3/R2 with per-tenant prefixes and signed download URLs; uploads go through the API (server computes SHA-256) rather than signed upload URLs; Postgres fallback when no bucket |
-| 0.4 Backups and restore | 🟡 | Nightly pg_dump to bucket with 35-day retention (`nightly` cron); restore procedure documented; restore not yet tested on staging |
-| 0.5 Monitoring and errors | 🟡 | JSON logs with request_id and user_id; Sentry not wired (needs the account: open input) |
-| 0.6 Security baseline | 🟡 | JWT secret from `JWT_SECRET` or generated once and stored in the database; HTTPS (Railway), short-lived JWT + refresh, lockout after 5 failures, same-origin API via the web service, vulnerability scans in CI, secrets in variables. No separate rate limiter beyond lockout |
+| 0.2 Railway environments | 🟡 | One root image for every service; the service name (or `EMT_ROLE`) picks api, web, worker or nightly. The API runs migrations and the seed at start; the web service forwards `/api` to the API (no CORS setup). api and web are running on Railway. Staging and production setup is written step by step in the deploy guide (step 7); creating the production environment is a few clicks in Railway, still to do |
+| 0.3 File storage | ✅ | S3/R2 with per-tenant prefixes, signed download URLs and (with `S3_DIRECT_UPLOAD`) signed upload URLs straight to the bucket; SHA-256 recorded on completion; nightly warns if versioning is off or public access is open; Postgres fallback when no bucket |
+| 0.4 Backups and restore | 🟡 | Nightly pg_dump to bucket with 35-day retention; `RESTORE_CHECK=true` restores each dump into a scratch database and compares audit-event counts (tested locally). Running it on Railway staging is still to do |
+| 0.5 Monitoring and errors | 🟡 | JSON logs with request_id and user_id; Sentry wired into api, worker and nightly (switched on by `SENTRY_DSN`, no personal data sent). Needs the Sentry account and DSN to go live |
+| 0.6 Security baseline | ✅ | JWT secret from `JWT_SECRET` or generated once and stored; HTTPS (Railway); short-lived JWT + refresh; lockout after 5 failures; rate limit on sign-in, forgot and reset (10/min, shared through Redis when set); same-origin API; vulnerability scans in CI; secrets in variables |
 
 ## Epic 1: Identity, tenancy and permissions
 | Story | Status | Note |
 |---|---|---|
-| 1.1 Login | 🟡 | Email/password, lockout, TOTP 2FA (prompted, not yet enforced at login for Admin/Lead). Password reset is by Admin (email reset needs the email provider) |
+| 1.1 Login | ✅ | Email/password, lockout, rate limit; two-factor required for Admin and Lead reviewer (guided setup with QR code; `ENFORCE_2FA=false` only for tests); password reset by email link that works once and expires in 60 minutes (needs SMTP settings, otherwise reset by an Admin) |
 | 1.2 Banks as tenants | ✅ | tenant_id on records, enforced on every engagement query; test proves bank A cannot read bank B |
 | 1.3 Roles | ✅ | Matrix 0.4 enforced in the API; 403 logged as an audit event; role changes need a reason |
 | 1.4 Engagement membership | ✅ | Consultants/leads see only engagements they are members of |
@@ -46,7 +46,7 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 | 2.5 Object history | ✅ | History tab on documents, topics, candidates, scoring rows; filter by field |
 | 2.6 Audit log screen and export | ✅ | Filters + CSV export (export itself audited). Excel export of the log not yet |
 | 2.7 Engine run snapshots | ✅ | Full input JSON, results, checks, library/engine version, hashes; "Re-run snapshot" proves identical results |
-| 2.8 Lineage | 🟡 | Score → L, M, each factor with who/when/reason, weights, citations (document version, page, hash); counts → rows. Not yet from the export register |
+| 2.8 Lineage | ✅ | Score → L, M, each factor with who/when/reason, weights, citations (document version or loan-book cell, page, hash); counts → rows; every export in the register links to its run's lineage |
 | 2.9 Compare runs | ⬜ | P2 |
 | 2.10 Sensitive views log | 🟡 | Loan book views and all downloads logged |
 
@@ -80,8 +80,8 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 | 5.1 Unified register | ✅ | Statuses, readability, priority, owner, dates; saved views; times cited |
 | 5.2 Standard request list | ✅ | Loaded from the library at setup |
 | 5.3 Request export | ✅ | Excel, sorted by priority |
-| 5.4 Upload with versions | 🟡 | Versions with SHA-256, uploader, size; no ClamAV virus scan yet |
-| 5.5 Bank portal | 🟡 | Bank coordinators see their bank, upload, mark Not available with comment; consultant notification pending (email) |
+| 5.4 Upload with versions | ✅ | Versions with SHA-256, uploader, size; ClamAV virus scan (clean / infected / not scanned); infected files cannot be downloaded or cited; rescan button |
+| 5.5 Bank portal | ✅ | Bank coordinators see their bank, upload, mark Not available with comment; the engagement team gets an email when the bank uploads (with SMTP settings) |
 | 5.6 Citations | ✅ | Picker (document version + page + quote), no free text, "newer version available" flag |
 | 5.7 Provisional flag | ✅ | Rows linked to open requests show as provisional |
 | 5.8 Reminders | ⬜ | P2 |
@@ -93,28 +93,28 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 | 6.2 Cleaning rules | ✅ | Sign reversal, matured residuals, duplicates, missing NACE/location, before/after per exception |
 | 6.3 Sector and ESG tables | ✅ | Sector, CBA ESG score, segment, unclassified share with >5% warning |
 | 6.4 Geography | 🟡 | Region table; hazard overlay P2 |
-| 6.5 Funding allocation | 🟡 | Funding table; allocation to opportunity rows with Q12 |
+| 6.5 Funding allocation | ✅ | Funding sources registered (by hand, by Excel, or read from the loan book's funding column), tagged Green / MSME / Other, each allocated to one opportunity row; re-allocation needs a reason; Q12 |
 | 6.6 Maturity buckets | ✅ | By engagement horizons |
 | 6.7 Reconciliation | ✅ | Tolerance, explanation required before step 2 approval (Q09) |
 | 6.8 Concentration | ✅ | Top-10 / top-20 |
-| 6.9 Use as evidence | ⬜ | Citing a dataset table cell |
+| 6.9 Use as evidence | ✅ | Any citation can point to a loan-book table cell (table, cell, value and dataset hash) |
 | 6.10–6.11 GHG calculators | ⬜ | P3 |
 
 ## Epics 7–11: Value chain, layers, grouping, scoring, engine
 | Story | Status | Note |
 |---|---|---|
-| 7.1 Value-chain map | ⬜ | Nodes are recorded as text per topic for now |
+| 7.1 Value-chain map | ✅ | 29 working nodes in three stages (the V15 template replaces them on import); facts and citations per node; topics passing Layer 1 counted per node; node picker on topics |
 | 7.2 Layer 1 | ✅ | Results, nodes, channels, horizon, rationale; presets locked; Filter out needs rationale |
 | 8.1 Signal scoring | ✅ | S1–S5 with rubric text, strength rule, citation required above 0 |
 | 8.2 Critical rule | ✅ | Lifts a chosen signal 0 → 1, reason required, badged |
 | 8.3 Verdict | ✅ | Suggestion from strength; different verdict needs a reason |
-| 8.4 Evidence gaps | ⬜ | Link from topic to request items |
+| 8.4 Evidence gaps | ✅ | Per topic: gap note, link an existing request or create a new one; "Evidence gaps by topic" view on Documents |
 | 9.1 Peer selection | ✅ | 4–6 peers, reason per peer, audited |
 | 9.2 Layer 3 outcome | ✅ | Counts, outcome, final role, override with reason code + text, "Layer 3 in numbers". The outcome rule set is an interpretation (see `emt_engine/layers.py`); confirm against V15 |
 | 9.3 Peer evidence view | ✅ | |
 | 10.1 Candidates | ✅ | T-codes, rule codes, kept-apart note; Q04 |
 | 10.2 Risk and opportunity rows | ✅ | One row per side, never netted; opportunity needs source topic (Q05) |
-| 10.3 Sub-topics | 🟡 | Shown with merge target; automatic follow-through is display only |
+| 10.3 Sub-topics | ✅ | A topic merged into a lead follows the lead's candidate automatically as a non-lead member, audited with an automatic reason |
 | 10.4 Funnel view | ✅ | |
 | 11.1 Scoring screen | ✅ | Anchors and AMD bands, live preview through the engine, reason per factor change, history |
 | 11.2 Engine rules | ✅ | All seven rules, unit tested |
@@ -123,21 +123,21 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 | 11.5 Distance to High | ✅ | |
 | 11.6 Quadrant comparison | ⬜ | Quadrant rule definition needed |
 | 11.7 Provisional flag | ✅ | |
-| 11.8 Rationale templates | 🟡 | Placeholders documented and enforced by Q01; rendering placeholders into text in exports is pending |
+| 11.8 Rationale templates | ✅ | Placeholders (`{row.score}`, `{row.rating}`, `{K01-R.rating}`, `{pct_pbt}`, `{ratings.High}`…) filled from the run in the client workbook's Narrative sheet; "Preview with numbers" on Scoring; unknown placeholders are a Q01 warning |
 
 ## Epics 12–17
 | Story | Status | Note |
 |---|---|---|
 | 12 Investor survey | ⬜ | P2 |
-| 13 Workshop | 🟡 | Release of a run to the bank (13.4) and Locked status with Admin unlock (13.5) done; workshop pack and decisions pending |
+| 13 Workshop | 🟡 | Decisions per Medium row with decision maker, date and rationale, blocking Validated (13.2, Q15); release of a run to the bank (13.4); Locked status with Admin unlock (13.5). Workshop pack (13.1) and the "workshop" change tag (13.3) pending |
 | 14 Checklist, gaps, roadmap | ⬜ | P2, depends on the 204-question bank |
-| 15.1 Generic Excel import/export | ⬜ | |
+| 15.1 Generic Excel import/export | ✅ | Topics, scoring rows, information requests, value chain and funding: download, edit, upload, preview (added / changed / archived / problems), one reason for the import, each change audited with the import ID |
 | 15.2 Final topic list | ✅ | From the run |
 | 15.3 Materiality matrix | ✅ | Circles/diamonds, score lines 12 and 8, hover, click → lineage, SVG/PNG export |
 | 15.4 Topic journey | ✅ | |
 | 15.5 Client Excel and export register | ✅ | Values only, cover with version/run/hashes, auto version, blocked on errors, file hash |
 | 15.6–15.7 Word and slides | ⬜ | P2 |
-| 16.1 Checks engine | 🟡 | Q01–Q07, Q09–Q13, Q17 implemented; Q08, Q14–Q16 depend on later epics |
+| 16.1 Checks engine | ✅ | Q01–Q17 all implemented. Q08 reads every client workbook back against its run; Q14 covers request and topic links (the 204-question checklist links will join it when that bank is loaded) |
 | 16.2 Accepted warnings | ✅ | |
 | 17 Multi-bank and annual cycle | ⬜ | P3 |
 

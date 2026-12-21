@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm.exc import StaleDataError
 
-from . import audit
+from . import audit, monitoring
 from .config import get_settings
 from .db import engine
 from .routers import (
@@ -46,6 +46,7 @@ logging.basicConfig(level=logging.INFO, handlers=[_h], force=True)
 log = logging.getLogger("emt.http")
 
 settings = get_settings()
+monitoring.init("api")
 app = FastAPI(title="ESG Materiality Toolkit API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
