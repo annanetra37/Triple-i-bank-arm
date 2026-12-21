@@ -99,7 +99,7 @@ SPECS: dict[str, Spec] = {
         Col("facts", "Facts"),
         Col("applicable", "Applicable (yes/no)", "bool"),
     ]),
-    "funding": Spec("Funding sources (step 6)", FundingSource, [
+    "funding": Spec("Funding sources (steps 2 and 8)", FundingSource, [
         Col("name", "Name"),
         Col("tag", "Tag", "choice", FUNDING_TAGS),
         Col("amount", "Amount (AMD)", "int"),

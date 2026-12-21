@@ -125,7 +125,7 @@ def import_from_loan_book(eid: uuid.UUID, user: User = Depends(current_user), db
     ds = db.execute(select(LoanDataset).where(LoanDataset.engagement_id == eid)
                     .order_by(LoanDataset.created_at.desc())).scalars().first()
     if ds is None:
-        raise HTTPException(422, "Upload a loan book first (step 6)")
+        raise HTTPException(422, "Upload a loan book first (step 2)")
     lines = ((ds.tables or {}).get("by_funding") or [])
     existing = db.execute(select(FundingSource).where(FundingSource.engagement_id == eid)).scalars().all()
     names = {s.name.lower() for s in existing}

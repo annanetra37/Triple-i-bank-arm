@@ -224,7 +224,7 @@ function Decisions({ eid, medium }: { eid: string; medium: any[] }) {
           const e = edit?.id === m.row_id ? edit : null;
           return (
             <tr key={m.row_id}>
-              <td><b>{m.code}</b></td><td>{m.name}</td><td className="num">{fmt.num(m.score)}</td><td className="small">{m.distance_to_high.join("; ") || "–"}</td>
+              <td><b>{m.code}</b></td><td>{m.name}</td><td className="num">{fmt.num(m.score)}</td><td className="small" style={{ maxWidth: 320 }}>{m.distance_to_high.slice(0, 2).join("; ") || "–"}{m.distance_to_high.length > 2 && ` (+${m.distance_to_high.length - 2} more)`}</td>
               {e ? (<>
                 <td><select value={e.decision || ""} onChange={(x) => setEdit({ ...e, decision: x.target.value })}><option value="">Choose…</option>{DECISIONS.map((d) => <option key={d}>{d}</option>)}</select></td>
                 <td><input placeholder="e.g. CRO" value={e.decision_maker || ""} onChange={(x) => setEdit({ ...e, decision_maker: x.target.value })} /></td>

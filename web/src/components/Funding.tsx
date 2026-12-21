@@ -46,8 +46,8 @@ export default function Funding({ eid, readOnly }: { eid: string; readOnly: bool
               <button onClick={() => fromBook.mutate()} disabled={fromBook.isPending}>Read from loan book</button>
               <span className="muted small">or add one:</span>
               <input placeholder="Code (F01)" style={{ width: 100 }} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-              <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              <select value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })}>{d.tags.map((t: string) => <option key={t}>{t}</option>)}</select>
+              <input placeholder="Name" style={{ width: 260 }} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <select style={{ width: 120 }} value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })}>{d.tags.map((t: string) => <option key={t}>{t}</option>)}</select>
               <input placeholder="Amount" type="number" style={{ width: 140 }} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
               <button className="primary" disabled={!form.code || !form.name || add.isPending} onClick={() => add.mutate()}>Add</button>
             </div>
