@@ -10,6 +10,8 @@ os.environ.setdefault("DATABASE_URL", "postgresql://emt:emt@localhost:5432/emt_t
 os.environ["ADMIN_EMAIL"] = "admin@example.com"
 os.environ["ADMIN_PASSWORD"] = "Admin-pass-123"
 os.environ["SEED_DEMO"] = "true"
+os.environ["ENFORCE_2FA"] = "false"  # tested on its own in test_security.py
+os.environ["LOGIN_RATE_PER_MINUTE"] = "1000"
 os.environ.pop("REDIS_URL", None)
 os.environ["JWT_SECRET"] = "test-secret-test-secret-test-secret"
 sys.path.insert(0, str(API_DIR))

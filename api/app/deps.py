@@ -13,9 +13,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import audit
+from .config import get_settings
 from .db import SessionLocal
 from .models import Engagement, EngagementMember, User
-from .security import MEMBER_SCOPED, PERMISSIONS, bank_tenants, decode_token, role_names
+from .security import MEMBER_SCOPED, PERMISSIONS, REQUIRES_2FA, bank_tenants, decode_token, role_names
 
 log = logging.getLogger("emt")
 bearer = HTTPBearer(auto_error=False)
@@ -68,7 +69,14 @@ def current_user(
     ctx.user_email = user.email
     ctx.role = ",".join(sorted(role_names(user)))
     request.state.user_id = str(user.id)
+    # Admin and Lead reviewer must switch on two-factor before doing anything else (US-1.1).
+    if (get_settings().enforce_2fa and not user.totp_enabled and role_names(user) & REQUIRES_2FA
+            and request.url.path not in TWO_FACTOR_SETUP_PATHS):
+        raise HTTPException(403, "two_factor_setup_required")
     return user
+
+
+TWO_FACTOR_SETUP_PATHS = {"/auth/me", "/auth/logout", "/auth/totp/setup", "/auth/totp/enable", "/auth/change-password"}
 
 
 def has_perm(user: User, perm: str, tenant_id: uuid.UUID | None = None) -> bool:

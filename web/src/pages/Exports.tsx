@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, download, fmt } from "../api";
@@ -37,7 +38,7 @@ export default function Exports() {
       <table>
         <thead><tr><th>Version</th><th>File</th><th>Run</th><th>Recipient</th><th>Exported</th><th>SHA-256</th><th>Export ID</th><th /></tr></thead>
         <tbody>{(exps.data || []).map((e) => (
-          <tr key={e.id}><td>v{e.version_no}</td><td>{e.filename}</td><td>#{runs.data?.find((r) => r.id === e.run_id)?.run_no ?? "?"}</td><td>{e.recipient || "–"}</td>
+          <tr key={e.id}><td>v{e.version_no}</td><td>{e.filename}</td><td><Link to={`/e/${eid}/results?run=${e.run_id}`} title="Open this run's results: click any number to see where it came from">#{runs.data?.find((r) => r.id === e.run_id)?.run_no ?? "?"} · lineage</Link></td><td>{e.recipient || "–"}</td>
             <td>{fmt.dt(e.created_at)}</td><td className="small" title={e.sha256}>{e.sha256.slice(0, 12)}…</td><td className="small">{e.id.slice(0, 8)}</td>
             <td>{has("lead_reviewer") && <button className="link" onClick={() => download(`/exports/${e.id}/download`, e.filename)}>Download</button>}</td></tr>
         ))}</tbody>

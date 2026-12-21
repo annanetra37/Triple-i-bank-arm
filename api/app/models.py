@@ -328,20 +328,44 @@ class DocumentVersion(EngagementScoped, Base):
     size: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64))
     storage_key: Mapped[str] = mapped_column(String(500))
+    # Virus scan (US-5.4): not_scanned / clean / infected / scan_failed. Only not_scanned and clean download.
+    scan_status: Mapped[str] = mapped_column(String(16), default="not_scanned", server_default="not_scanned")
+    scan_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     document: Mapped[Document] = relationship(back_populates="versions")
 
 
 class Citation(EngagementScoped, Base):
-    """An exact source: document version + page (+ quote). No free-text sources (US-5.6)."""
+    """An exact source. No free-text sources (US-5.6). Either:
+    - a document version + page (+ quote), or
+    - a loan-book dataset version + table + cell (US-6.9).
+    """
 
     __tablename__ = "citations"
     __code_attr__ = "page"
-    document_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("document_versions.id"))
+    document_version_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("document_versions.id"), nullable=True)
+    loan_dataset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("loan_datasets.id"), nullable=True)
+    dataset_table: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    dataset_cell: Mapped[str | None] = mapped_column(String(200), nullable=True)
     page: Mapped[str | None] = mapped_column(String(32), nullable=True)
     quote: Mapped[str | None] = mapped_column(Text, nullable=True)
     object_type: Mapped[str] = mapped_column(String(64), index=True)
     object_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     field: Mapped[str] = mapped_column(String(64))
+
+
+class ValueChainNode(EngagementScoped, Base):
+    """Standard value-chain node (US-7.1): U1-U8 upstream, C1-C10 core, D1-D11 downstream."""
+
+    __tablename__ = "value_chain_nodes"
+    __table_args__ = (UniqueConstraint("engagement_id", "code"),)
+    __step__ = 3
+    code: Mapped[str] = mapped_column(String(8))
+    stage: Mapped[str] = mapped_column(String(16))  # Upstream / Core / Downstream
+    name: Mapped[str] = mapped_column(String(200))
+    facts: Mapped[str | None] = mapped_column(Text, nullable=True)
+    applicable: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort: Mapped[int] = mapped_column(Integer, default=0)
 
 
 # --------------------------------------------------------------------------- portfolio
@@ -414,6 +438,8 @@ class TopicAssessment(EngagementScoped, Base):
     l3_override_role: Mapped[str | None] = mapped_column(String(16), nullable=True)
     l3_override_reason_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
     l3_override_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Evidence gap (US-8.4): what is missing; linked request items carry the topic code
+    evidence_gap_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Grouping
     candidate_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("candidates.id"), nullable=True)
     is_lead: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -474,6 +500,24 @@ class ScoringRow(EngagementScoped, Base):
     provisional_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     funding_sources: Mapped[list] = mapped_column(JSONType, default=list)
     linked_request_codes: Mapped[list] = mapped_column(JSONType, default=list)
+
+
+FUNDING_TAGS = ["Green", "MSME", "Other"]
+
+
+class FundingSource(EngagementScoped, Base):
+    """A funding line (e.g. an IFI green credit line), tagged and allocated to ONE opportunity row (US-6.5)."""
+
+    __tablename__ = "funding_sources"
+    __table_args__ = (UniqueConstraint("engagement_id", "code"),)
+    __reason_fields__ = {"allocated_row_id", "tag"}
+    __step__ = {"allocated_row_id": 8}
+    code: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(200))
+    tag: Mapped[str] = mapped_column(String(16), default="Other")
+    amount: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    allocated_row_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("scoring_rows.id"), nullable=True)
 
 
 # --------------------------------------------------------------------------- runs and exports

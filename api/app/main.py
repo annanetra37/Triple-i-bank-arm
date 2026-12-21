@@ -15,7 +15,19 @@ from sqlalchemy.orm.exc import StaleDataError
 from . import audit
 from .config import get_settings
 from .db import engine
-from .routers import admin, assessment, audit_log, auth, documents, engagements, library, portfolio, runs
+from .routers import (
+    admin,
+    assessment,
+    audit_log,
+    auth,
+    documents,
+    engagements,
+    funding,
+    library,
+    portfolio,
+    runs,
+    valuechain,
+)
 
 
 class JsonFormatter(logging.Formatter):
@@ -92,5 +104,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth, admin, library, engagements, documents, portfolio, assessment, runs, audit_log):
+for r in (auth, admin, library, engagements, documents, portfolio, assessment, runs, audit_log, valuechain, funding):
     app.include_router(r.router)

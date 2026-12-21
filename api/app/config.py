@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     s3_endpoint_url: str | None = None
     s3_region: str | None = None
     storage_dir: str = "./storage"
+    s3_direct_upload: bool = False
     # bootstrap
     admin_email: str | None = None
     admin_password: str | None = None
@@ -35,6 +36,23 @@ class Settings(BaseSettings):
     max_failed_logins: int = 5
     lockout_minutes: int = 15
     environment: str = "development"
+    # Two-factor sign-in is mandatory for Admin and Lead reviewer (US-1.1). Set ENFORCE_2FA=false only
+    # for a local test setup.
+    enforce_2fa: bool = True
+    # Login attempts allowed per IP address per minute (US-0.6), on top of the per-account lockout.
+    login_rate_per_minute: int = 10
+    # Email (password reset, notifications). Without SMTP_HOST emails are only logged.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str = "ESG Materiality Toolkit <no-reply@localhost>"
+    smtp_tls: bool = True
+    # Public address of the web app, used for links in emails (e.g. https://web-production-xxxx.up.railway.app)
+    app_url: str | None = None
+    # Virus scan (US-5.4): host of a clamd service (Railway: a ClamAV service on the private network).
+    clamav_host: str | None = None
+    clamav_port: int = 3310
 
     @property
     def deployed(self) -> bool:

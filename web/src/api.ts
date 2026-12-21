@@ -73,6 +73,9 @@ export async function api<T = any>(path: string, opts: Opts = {}, retried = fals
       if (reason) return api<T>(path, { ...opts, reason }, retried);
     }
     if (res.status === 401 && path !== "/auth/login") { store.clear(); window.location.href = "/login"; }
+    if (res.status === 403 && detail === "two_factor_setup_required" && window.location.pathname !== "/account") {
+      window.location.href = "/account?setup2fa=1";
+    }
     throw err;
   }
   if (opts.raw) return res as any;

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from emt_engine import distance_to_high, layer2_strength, layer3_outcome, score_row, suggested_verdict
+from emt_engine import distance_to_high, layer2_strength, layer3_outcome, render_text, run_engine, score_row, suggested_verdict
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -62,8 +62,13 @@ def topics(eid: uuid.UUID, user: User = Depends(current_user), db: Session = Dep
             "s2_relevant": t.s2_relevant, "layer2": l2, "suggested_verdict": suggested_verdict(l2["strength"]),
             "layer3": l3, "citation_count": st["citation_count"],
         })
+    cands = db.execute(select(Candidate).where(Candidate.engagement_id == eid, Candidate.archived_at.is_(None))
+                       .order_by(Candidate.code)).scalars().all()
+    merge_targets = [{"code": c.code, "label": f"Candidate {c.code} · {c.name}"} for c in cands] + [
+        {"code": a.code, "label": f"Topic {a.code} · {lib_topics[a.topic_id].name}"}
+        for a in assessments if a.is_lead or a.verdict == "Keep"]
     return {"topics": out, "options": {"l1_results": L1_RESULTS, "verdicts": VERDICTS, "final_roles": FINAL_ROLES,
-                                       "grouping_rules": params.get("grouping_rules", {})}}
+                                       "grouping_rules": params.get("grouping_rules", {}), "merge_targets": merge_targets}}
 
 
 class AssessmentIn(BaseModel):
@@ -151,6 +156,9 @@ def update_assessment(aid: uuid.UUID, body: AssessmentIn, user: User = Depends(c
             raise HTTPException(422, "Unknown candidate")
     apply(a, data, set(AssessmentIn.model_fields))
     db.flush()
+    if {"verdict", "merge_target_code", "candidate_id", "is_lead"} & set(data):
+        from .valuechain import sync_subtopics
+        sync_subtopics(db, a.engagement_id)
     return to_dict(a)
 
 
@@ -315,7 +323,6 @@ class RowIn(BaseModel):
     rationale: str | None = None
     provisional: bool | None = None
     provisional_reason: str | None = None
-    funding_sources: list[str] | None = None
     linked_request_codes: list[str] | None = None
     row_version: int | None = None
 
@@ -347,6 +354,21 @@ def update_row(rid: uuid.UUID, body: RowIn, user: User = Depends(current_user), 
     apply(r, data, set(RowIn.model_fields) - {"row_version"})
     db.flush()
     return to_dict(r)
+
+
+class RenderIn(BaseModel):
+    text: str
+    row_id: uuid.UUID | None = None
+
+
+@router.post("/engagements/{eid}/render-text")
+def render_preview(eid: uuid.UUID, body: RenderIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Show a rationale with its placeholders filled from the current inputs (US-11.8)."""
+    eng = engagement_for(db, user, eid)
+    snap = build_snapshot(db, eng)
+    results = run_engine(snap)
+    text, unknown = render_text(body.text, results, snap, str(body.row_id) if body.row_id else None)
+    return {"text": text, "unknown": unknown}
 
 
 class PreviewIn(BaseModel):

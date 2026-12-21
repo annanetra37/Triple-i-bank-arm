@@ -15,7 +15,8 @@ export default function Documents() {
   const [view, setView] = useState("all");
   const [sel, setSel] = useState<any>(null);
   const [adding, setAdding] = useState(false);
-  const docs = useQuery({ queryKey: ["documents", eid, view], queryFn: () => api<any[]>(`/engagements/${eid}/documents?view=${view}`) });
+  const docs = useQuery({ queryKey: ["documents", eid, view], queryFn: () => api<any[]>(`/engagements/${eid}/documents?view=${view}`), enabled: view !== "gaps" });
+  const gaps = useQuery({ queryKey: ["evidence-gaps", eid], queryFn: () => api<any[]>(`/engagements/${eid}/evidence-gaps`), enabled: view === "gaps" });
   const refresh = () => qc.invalidateQueries({ queryKey: ["documents", eid] });
   const bank = data?.is_bank_user && !has("consultant", "lead_reviewer");
   return (
@@ -28,8 +29,23 @@ export default function Documents() {
           {!bank && <button className="primary" disabled={approved(1)} onClick={() => setAdding(true)}>Add request</button>}
         </div>
       </div>
-      <Tabs value={view} onChange={setView} tabs={[["all", "All files"], ["open", "Open requests"], ["evidence", "Evidence used"]]} />
-      <ErrorBox error={docs.error} />
+      <Tabs value={view} onChange={setView} tabs={bank ? [["all", "All files"], ["open", "Open requests"]] : [["all", "All files"], ["open", "Open requests"], ["evidence", "Evidence used"], ["gaps", "Evidence gaps by topic"]]} />
+      <ErrorBox error={docs.error || gaps.error} />
+      {view === "gaps" ? (
+        <div className="tablewrap">
+          <p className="small muted">Topics with a missing-evidence note or a linked request that is not fully received. Add gaps from a topic's <b>Evidence gaps</b> tab in Screening.</p>
+          <table>
+            <thead><tr><th>Topic</th><th>What is missing</th><th>Linked requests</th><th className="num">Open</th></tr></thead>
+            <tbody>
+              {(gaps.data || []).map((g) => (
+                <tr key={g.topic_id}><td><b>{g.code}</b> {g.name}</td><td className="small">{g.note || "–"}</td>
+                  <td className="small">{g.requests.map((r: any) => `${r.code} (${r.status})`).join(", ") || "–"}</td><td className="num">{g.open}</td></tr>
+              ))}
+              {gaps.isSuccess && gaps.data.length === 0 && <tr><td colSpan={4} className="muted">No evidence gaps recorded.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      ) : (
       <div className="tablewrap">
         <table>
           <thead><tr><th>Code</th><th>Req.</th><th>Title</th><th>Status</th><th>Priority</th><th>Owner</th><th>Due</th><th>Files</th><th className="num">Times cited</th></tr></thead>
@@ -43,6 +59,7 @@ export default function Documents() {
           </tbody>
         </table>
       </div>
+      )}
       {sel && <DocDrawer eid={eid} doc={(docs.data || []).find((x) => x.id === sel.id) || sel} bank={!!bank} readOnly={approved(1)} onClose={() => setSel(null)} onChange={refresh} />}
       {adding && <AddDoc eid={eid} onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh(); }} />}
     </>
@@ -74,14 +91,16 @@ function DocDrawer({ eid, doc, bank, readOnly, onClose, onChange }: any) {
     mutationFn: () => api(`/documents/${doc.id}`, { method: "PATCH", body: bank ? { status: f.status, comment: f.comment, row_version: doc.row_version } : { ...f, due_at: f.due_at || null, row_version: doc.row_version } }),
     onSuccess: onChange,
   });
+  const info = useQuery({ queryKey: ["storage-info"], queryFn: () => api("/storage/info"), staleTime: 600_000 });
   const up = useMutation({
-    mutationFn: (file: File) => { const fd = new FormData(); fd.append("file", file); return api(`/documents/${doc.id}/upload`, { form: fd }); },
+    mutationFn: (file: File) => uploadFile(doc.id, file, !!info.data?.direct_upload),
     onSuccess: onChange,
   });
+  const rescan = useMutation({ mutationFn: (vid: string) => api(`/document-versions/${vid}/rescan`, { method: "POST" }), onSuccess: onChange });
   return (
     <Drawer title={`${doc.code} · ${doc.title}`} onClose={onClose}>
       <Tabs value={tab} onChange={setTab} tabs={[["details", "Details"], ["files", `Files (${doc.versions.length})`], ["history", "History"]]} />
-      <ErrorBox error={save.error || up.error} />
+      <ErrorBox error={save.error || up.error || rescan.error} />
       {tab === "details" && (
         <>
           <p className="muted">{doc.purpose}</p>
@@ -101,13 +120,18 @@ function DocDrawer({ eid, doc, bank, readOnly, onClose, onChange }: any) {
       )}
       {tab === "files" && (
         <>
-          <p className="small muted">A newer upload creates a new version; old versions are kept, each with its SHA-256 hash. Citations keep pointing to the version they cite.</p>
+          <p className="small muted">A newer upload creates a new version; old versions are kept, each with its SHA-256 hash. Citations keep pointing to the version they cite.
+            {info.data?.virus_scan ? " Every file is virus-scanned before anyone can download it." : ""} Maximum {info.data?.max_mb ?? 50} MB per file.</p>
           <input ref={file} type="file" style={{ display: "none" }} onChange={(e) => e.target.files?.[0] && up.mutate(e.target.files[0])} />
           <button className="primary" onClick={() => file.current?.click()} disabled={up.isPending}>{up.isPending ? "Uploading…" : "Upload new version"}</button>
-          <table style={{ marginTop: 12 }}><thead><tr><th>Version</th><th>File</th><th>Size</th><th>Uploaded</th><th>SHA-256</th><th /></tr></thead>
+          <table style={{ marginTop: 12 }}><thead><tr><th>Version</th><th>File</th><th>Size</th><th>Uploaded</th><th>SHA-256</th><th>Virus scan</th><th /></tr></thead>
             <tbody>{[...doc.versions].reverse().map((v: any) => (
               <tr key={v.id}><td>v{v.version_no}</td><td>{v.filename}</td><td>{(v.size / 1024).toFixed(1)} KB</td><td>{fmt.dt(v.created_at)}</td>
-                <td className="small" title={v.sha256}>{v.sha256.slice(0, 12)}…</td><td><button className="link" onClick={() => download(`/document-versions/${v.id}/download`, v.filename)}>Download</button></td></tr>
+                <td className="small" title={v.sha256}>{v.sha256.slice(0, 12)}…</td>
+                <td><ScanBadge v={v} /></td>
+                <td>{["clean", "not_scanned"].includes(v.scan_status || "not_scanned")
+                  ? <button className="link" onClick={() => download(`/document-versions/${v.id}/download`, v.filename)}>Download</button>
+                  : v.scan_status === "scan_failed" && <button className="link" disabled={rescan.isPending} onClick={() => rescan.mutate(v.id)}>Rescan</button>}</td></tr>
             ))}</tbody></table>
         </>
       )}
@@ -115,4 +139,21 @@ function DocDrawer({ eid, doc, bank, readOnly, onClose, onChange }: any) {
       <span hidden>{eid}</span>
     </Drawer>
   );
+}
+
+const SCAN: Record<string, [string, string]> = {
+  clean: ["Clean", "ok"], infected: ["Blocked: virus", "err"], scan_failed: ["Not scanned yet", "warn"], not_scanned: ["Off", "muted"],
+};
+function ScanBadge({ v }: { v: any }) {
+  const [label, tone] = SCAN[v.scan_status || "not_scanned"] || [v.scan_status, "muted"];
+  return <span className={`scan scan-${tone}`} title={v.scan_detail || (v.scan_status === "not_scanned" ? "Virus scanning is not switched on for this toolkit" : "")}>{label}</span>;
+}
+
+/** Upload through the API, or straight to the bucket with a signed URL when the server allows it (US-0.3). */
+async function uploadFile(docId: string, file: File, direct: boolean) {
+  if (!direct) { const fd = new FormData(); fd.append("file", file); return api(`/documents/${docId}/upload`, { form: fd }); }
+  const t = await api(`/documents/${docId}/upload-url`, { body: { filename: file.name, content_type: file.type || null, size: file.size } });
+  const put = await fetch(t.url, { method: "PUT", body: file, headers: file.type ? { "Content-Type": file.type } : {} });
+  if (!put.ok) throw new Error(`Upload to storage failed (${put.status}). Try again.`);
+  return api(`/documents/${docId}/upload-complete`, { body: { key: t.key, filename: file.name, content_type: file.type || null } });
 }

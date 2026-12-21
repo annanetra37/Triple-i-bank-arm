@@ -51,6 +51,12 @@ function RowEditor({ eid, row, params, anchors, readOnly }: any) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["rows", eid] }),
     onError: () => { setDraft(row); setPreview(row.preview); },
   });
+  const render = useMutation({
+    mutationFn: async () => {
+      const call = (t: string) => api<any>(`/engagements/${eid}/render-text`, { body: { text: t, row_id: row.id } });
+      return { rationale: await call(text.rationale || ""), event: text.event_description ? await call(text.event_description) : null };
+    },
+  });
   const change = async (k: string, v: any) => {
     const next = { ...draft, [k]: v };
     setDraft(next);
@@ -129,9 +135,18 @@ function RowEditor({ eid, row, params, anchors, readOnly }: any) {
           </div>
           <div className="field"><label>Linked request codes (open requests make the row provisional automatically)</label>
             <input disabled={readOnly} defaultValue={(row.linked_request_codes || []).join(", ")} onBlur={(e) => save.mutate({ linked_request_codes: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} /></div>
-          {opp && <div className="field"><label>Funding sources allocated to this row (each source to one row only, Q12)</label>
-            <input disabled={readOnly} defaultValue={(row.funding_sources || []).join(", ")} onBlur={(e) => save.mutate({ funding_sources: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} /></div>}
-          <button className="primary" disabled={readOnly} onClick={() => save.mutate({ ...text, provisional: draft.provisional })}>Save text</button>
+          {opp && <p className="small">Funding sources on this row: <b>{(row.funding_sources || []).join(", ") || "none"}</b>. Allocate them on the Loan book page (each source to one row only, Q12).</p>}
+          <div className="row"><button className="primary" disabled={readOnly} onClick={() => save.mutate({ ...text, provisional: draft.provisional })}>Save text</button>
+            <button onClick={() => render.mutate()} disabled={render.isPending}>Preview with numbers</button></div>
+          {render.data && (
+            <div className="alert info" style={{ marginTop: 10, whiteSpace: "pre-wrap" }}>
+              <b>As it will read in the export (current inputs):</b>
+              {render.data.event && <p><i>Event:</i> {render.data.event.text}</p>}
+              <p><i>Rationale:</i> {render.data.rationale.text || "–"}</p>
+              {[...(render.data.event?.unknown || []), ...render.data.rationale.unknown].length > 0 &&
+                <p className="small">Unknown placeholders, left as typed: {[...(render.data.event?.unknown || []), ...render.data.rationale.unknown].join(", ")}</p>}
+            </div>
+          )}
           {row.open_requests.length > 0 && <p className="small">Open linked requests: {row.open_requests.join(", ")}</p>}
         </div>
       )}

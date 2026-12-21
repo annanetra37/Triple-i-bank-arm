@@ -11,7 +11,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
-from emt_engine import ENGINE_VERSION, run_engine, snapshot_hash
+from emt_engine import ENGINE_VERSION, render_text, run_engine, snapshot_hash
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
@@ -128,6 +128,18 @@ def build_workbook(eng: Engagement, tenant: Tenant, run: Run, export_id: uuid.UU
            [[r["code"], r["likelihood"]["short"], r["likelihood"]["medium"], r["likelihood"]["long"], r["magnitude"],
              r["proposed_horizon"], r["chosen_horizon"], r["score"], r["rating"], "; ".join(r["distance_to_high"])]
             for r in rows])
+    snap = run.input_snapshot or {}
+    inputs = {r["id"]: r for r in snap.get("rows", [])}
+    _sheet(wb, "Narrative", ["Row", "Topic", "Rating", "Event description", "Rationale"],
+           [[r["code"], r.get("name"), r["rating"],
+             render_text(inputs.get(r["row_id"], {}).get("event_description"), res, snap, r["row_id"])[0],
+             render_text(inputs.get(r["row_id"], {}).get("rationale"), res, snap, r["row_id"])[0]]
+            for r in sorted(rows, key=lambda x: -(x["score"] or 0))])
+    ws = wb["Narrative"]
+    ws.column_dimensions["D"].width = ws.column_dimensions["E"].width = 80
+    for row in ws.iter_rows(min_row=2):
+        for c in row[3:5]:
+            c.alignment = Alignment(wrap_text=True, vertical="top")
     _sheet(wb, "Topic journey", ["Topic", "End status"],
            [[j["code"], j["status"]] for j in res.get("topic_journey", [])])
     _sheet(wb, "Layers", ["Topic", "Name", "Layer 1", "L2 total", "L2 strength", "Verdict", "Peers at 2",

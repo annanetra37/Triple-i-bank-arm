@@ -19,8 +19,6 @@ from ..models import (
     AcceptedWarning,
     AuditEvent,
     Citation,
-    Document,
-    DocumentVersion,
     Export,
     LibraryVersion,
     Run,
@@ -30,6 +28,7 @@ from ..models import (
 from ..security import bank_tenants, role_names
 from ..snapshot import all_checks, blocking, build_snapshot
 from ..util import to_dict
+from .documents import citation_payload
 
 router = APIRouter(tags=["runs"])
 
@@ -146,10 +145,10 @@ def lineage_row(run_id: uuid.UUID, row_id: str, user: User = Depends(current_use
     cites = []
     for c in db.execute(select(Citation).where(Citation.object_id == uuid.UUID(row_id),
                         Citation.created_at <= r.created_at)).scalars():
-        v = db.get(DocumentVersion, c.document_version_id)
-        d = db.get(Document, v.document_id)
-        cites.append({"field": c.field, "document": f"{d.code} {d.title}", "version": v.version_no,
-                      "sha256": v.sha256, "page": c.page, "quote": c.quote, "archived": c.archived_at is not None})
+        p = citation_payload(db, c)
+        cites.append({"field": c.field, "kind": p["kind"], "document": f"{p['document_code']} {p['document_title']}",
+                      "version": p["version_no"], "sha256": p["sha256"], "page": c.page, "quote": c.quote,
+                      "value": p.get("value"), "archived": c.archived_at is not None})
     params = r.input_snapshot["parameters"]
     side = "opportunity" if inp.get("side") == "opportunity" else "risk"
     return {"run": _run_summary(r), "result": res, "inputs": inp, "factors": factors, "citations": cites,
