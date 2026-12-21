@@ -227,6 +227,8 @@ def ensure_demo(db, lib: LibraryVersion) -> None:
         "G06": (1, 1, 2, 1, 0, "Drop"), "G07": (2, 1, 2, 1, 1, "Tentative"), "G08": (2, 2, 2, 1, 1, "Keep"),
     }
     assessments = {}
+    # Illustrative value-chain links by theme: Environment, Social, Governance
+    DEMO_NODES = {"E": "C3, C10, D4, D5, D6, D7", "S": "C5, C7, D1, D2, D3, D11", "G": "C1, C2, C8, U2, U3"}
     for code, t in topics.items():
         a = TopicAssessment(tenant_id=tenant.id, engagement_id=eng.id, topic_id=t.id, code=code)
         if t.preset_role:
@@ -234,7 +236,7 @@ def ensure_demo(db, lib: LibraryVersion) -> None:
         elif code in l2:
             s = l2[code]
             a.l1_result = "Pass"
-            a.l1_nodes = "C1-C4 (lending)"
+            a.l1_nodes = DEMO_NODES.get(code[0], "C3, D3, D4")
             a.l1_risk_channel = "Credit risk"
             a.l1_rationale = "Illustrative: relevant to the bank's lending value chain"
             a.s1, a.s2, a.s3, a.s4, a.s5, a.verdict = s

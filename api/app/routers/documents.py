@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit, clamav, mailer, storage
 from ..deps import current_user, engagement_for, get_db, require
-from ..models import Citation, Document, DocumentVersion, Engagement, EngagementMember, User, utcnow
+from ..models import Citation, Document, DocumentVersion, Engagement, EngagementMember, LoanDataset, User, utcnow
 from ..security import bank_tenants, is_bank_user, role_names
 from ..util import apply, check_version, to_dict
 
@@ -297,17 +297,45 @@ class CitationIn(BaseModel):
     object_type: str
     object_id: uuid.UUID
     field: str
-    document_version_id: uuid.UUID
+    # a document version + page ...
+    document_version_id: uuid.UUID | None = None
     page: str | None = None
     quote: str | None = None
+    # ... or a loan-book dataset cell (US-6.9)
+    loan_dataset_id: uuid.UUID | None = None
+    dataset_table: str | None = None
+    dataset_cell: str | None = None
 
 
-def _citation_payload(db: Session, c: Citation) -> dict:
+def dataset_cell_value(ds: LoanDataset, table: str, cell: str):
+    """Resolve 'Label · column' (or a scalar table such as top10_share) in a dataset's tables."""
+    t = (ds.tables or {}).get(table)
+    if t is None:
+        return None
+    if not isinstance(t, list):
+        return t if cell in ("value", "") else None
+    label, _, col = cell.partition(" · ")
+    row = next((r for r in t if str(r.get("label")) == label), None)
+    return None if row is None else row.get(col or "share")
+
+
+def citation_payload(db: Session, c: Citation) -> dict:
+    if c.loan_dataset_id:
+        ds = db.get(LoanDataset, c.loan_dataset_id)
+        latest = db.execute(select(func.max(LoanDataset.version_no)).where(
+            LoanDataset.engagement_id == c.engagement_id, LoanDataset.archived_at.is_(None))).scalar() or 0
+        return to_dict(c) | {"kind": "dataset", "document_code": f"Loan book v{ds.version_no}",
+                             "document_title": f"{c.dataset_table} · {c.dataset_cell}", "version_no": ds.version_no,
+                             "newer_version_available": latest > ds.version_no, "filename": ds.filename,
+                             "sha256": ds.sha256, "value": dataset_cell_value(ds, c.dataset_table or "", c.dataset_cell or "")}
     v = db.get(DocumentVersion, c.document_version_id)
     d = db.get(Document, v.document_id)
     latest = max(x.version_no for x in d.versions)
-    return to_dict(c) | {"document_code": d.code, "document_title": d.title, "version_no": v.version_no,
-                         "newer_version_available": latest > v.version_no, "filename": v.filename}
+    return to_dict(c) | {"kind": "document", "document_code": d.code, "document_title": d.title, "version_no": v.version_no,
+                         "newer_version_available": latest > v.version_no, "filename": v.filename, "sha256": v.sha256}
+
+
+_citation_payload = citation_payload
 
 
 @router.get("/engagements/{eid}/citations")
@@ -323,13 +351,46 @@ def list_citations(eid: uuid.UUID, object_id: uuid.UUID | None = None, user: Use
 @router.post("/engagements/{eid}/citations")
 def add_citation(eid: uuid.UUID, body: CitationIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     eng = engagement_for(db, user, eid, "edit_inputs")
-    v = db.get(DocumentVersion, body.document_version_id)
-    if v is None or v.engagement_id != eid:
-        raise HTTPException(422, "Pick a document version from this engagement")
-    c = Citation(tenant_id=eng.tenant_id, engagement_id=eid, **body.model_dump())
+    data = body.model_dump()
+    if body.loan_dataset_id:
+        ds = db.get(LoanDataset, body.loan_dataset_id)
+        if ds is None or ds.engagement_id != eid:
+            raise HTTPException(422, "Pick a loan-book version from this engagement")
+        if not body.dataset_table or not body.dataset_cell:
+            raise HTTPException(422, "A loan-book citation needs a table and a cell")
+        if dataset_cell_value(ds, body.dataset_table, body.dataset_cell) is None:
+            raise HTTPException(422, f"No cell '{body.dataset_cell}' in table {body.dataset_table} of loan book v{ds.version_no}")
+        data["document_version_id"] = None
+    else:
+        v = db.get(DocumentVersion, body.document_version_id) if body.document_version_id else None
+        if v is None or v.engagement_id != eid:
+            raise HTTPException(422, "Pick a document version from this engagement")
+    c = Citation(tenant_id=eng.tenant_id, engagement_id=eid, **data)
     db.add(c)
     db.flush()
-    return _citation_payload(db, c)
+    return citation_payload(db, c)
+
+
+@router.get("/engagements/{eid}/dataset-cells")
+def dataset_cells(eid: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The citable cells of the latest loan-book version (for the citation picker)."""
+    engagement_for(db, user, eid)
+    ds = db.execute(select(LoanDataset).where(LoanDataset.engagement_id == eid, LoanDataset.archived_at.is_(None))
+                    .order_by(LoanDataset.version_no.desc()).limit(1)).scalar_one_or_none()
+    if ds is None:
+        return {"dataset": None, "tables": {}}
+    tables: dict[str, list[dict]] = {}
+    for name, t in (ds.tables or {}).items():
+        if isinstance(t, list):
+            cells = []
+            for r in t:
+                for col in ("share", "amount"):
+                    if col in r:
+                        cells.append({"cell": f"{r.get('label')} · {col}", "value": r[col]})
+            tables[name] = cells
+        elif isinstance(t, (int, float)):
+            tables[name] = [{"cell": "value", "value": t}]
+    return {"dataset": {"id": str(ds.id), "version_no": ds.version_no, "filename": ds.filename}, "tables": tables}
 
 
 @router.delete("/citations/{cid}")

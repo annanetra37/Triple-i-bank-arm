@@ -38,7 +38,8 @@ export function stepsForPage(segment: string, tab: string | null): number[] {
     case "profile": return [0];
     case "documents": return [1];
     case "loanbook": return [2];
-    case "topics": return tab === "l2" ? [5] : tab === "l3" ? [6] : [4, 3];
+    case "value-chain": return [3];
+    case "topics": return tab === "l2" ? [5] : tab === "l3" ? [6] : [4];
     case "peers": return [6];
     case "grouping": return [7];
     case "scoring": return [8];

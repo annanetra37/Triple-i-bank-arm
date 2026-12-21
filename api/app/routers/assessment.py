@@ -62,8 +62,13 @@ def topics(eid: uuid.UUID, user: User = Depends(current_user), db: Session = Dep
             "s2_relevant": t.s2_relevant, "layer2": l2, "suggested_verdict": suggested_verdict(l2["strength"]),
             "layer3": l3, "citation_count": st["citation_count"],
         })
+    cands = db.execute(select(Candidate).where(Candidate.engagement_id == eid, Candidate.archived_at.is_(None))
+                       .order_by(Candidate.code)).scalars().all()
+    merge_targets = [{"code": c.code, "label": f"Candidate {c.code} · {c.name}"} for c in cands] + [
+        {"code": a.code, "label": f"Topic {a.code} · {lib_topics[a.topic_id].name}"}
+        for a in assessments if a.is_lead or a.verdict == "Keep"]
     return {"topics": out, "options": {"l1_results": L1_RESULTS, "verdicts": VERDICTS, "final_roles": FINAL_ROLES,
-                                       "grouping_rules": params.get("grouping_rules", {})}}
+                                       "grouping_rules": params.get("grouping_rules", {}), "merge_targets": merge_targets}}
 
 
 class AssessmentIn(BaseModel):
@@ -151,6 +156,9 @@ def update_assessment(aid: uuid.UUID, body: AssessmentIn, user: User = Depends(c
             raise HTTPException(422, "Unknown candidate")
     apply(a, data, set(AssessmentIn.model_fields))
     db.flush()
+    if {"verdict", "merge_target_code", "candidate_id", "is_lead"} & set(data):
+        from .valuechain import sync_subtopics
+        sync_subtopics(db, a.engagement_id)
     return to_dict(a)
 
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { useEngagement } from "../hooks";
@@ -88,7 +88,7 @@ function TopicDrawer({ initialTab, eid, t, options, approved, onClose, onSaved }
   return (
     <Drawer title={`${t.code} · ${t.name}`} onClose={onClose}>
       <p className="muted small">{t.theme}{t.description ? ` · ${t.description}` : ""}{t.s2_relevant ? " · IFRS S2 relevant" : ""}</p>
-      <Tabs value={tab} onChange={setTab} tabs={[["l1", "Layer 1"], ["l2", "Layer 2"], ["l3", "Layer 3"], ["history", "History"]]} />
+      <Tabs value={tab} onChange={setTab} tabs={[["l1", "Layer 1"], ["l2", "Layer 2"], ["l3", "Layer 3"], ["gaps", "Evidence gaps"], ["history", "History"]]} />
       <ErrorBox error={save.error} />
       {tab === "l1" && (
         <>
@@ -103,7 +103,8 @@ function TopicDrawer({ initialTab, eid, t, options, approved, onClose, onSaved }
               <select disabled={ro4} value={v("l1_horizon") || ""} onChange={(e) => set("l1_horizon", e.target.value || null)}>
                 <option value="">–</option>{["Short", "Medium", "Long"].map((h) => <option key={h}>{h}</option>)}</select></div>
           </div>
-          <div className="field"><label>Value-chain nodes (U1–U8 upstream, C1–C10 core, D1–D11 downstream) <Info term="nodes" /></label><input disabled={ro4} value={v("l1_nodes") || ""} onChange={(e) => set("l1_nodes", e.target.value)} /></div>
+          <div className="field"><label>Value-chain nodes <Info term="nodes" /> <Link className="small" to={`/e/${eid}/value-chain`}>open the map</Link></label>
+            <NodePicker value={v("l1_nodes") || ""} disabled={ro4} onChange={(x: string) => set("l1_nodes", x)} /></div>
           <div className="grid g2">
             <div className="field"><label>Risk channel</label><input disabled={ro4} value={v("l1_risk_channel") || ""} onChange={(e) => set("l1_risk_channel", e.target.value)} /></div>
             <div className="field"><label>Opportunity channel</label><input disabled={ro4} value={v("l1_opportunity_channel") || ""} onChange={(e) => set("l1_opportunity_channel", e.target.value)} /></div>
@@ -136,7 +137,10 @@ function TopicDrawer({ initialTab, eid, t, options, approved, onClose, onSaved }
           <h3>Verdict <Info term="verdict" /></h3>
           <div className="grid g2">
             <div className="field"><label>Verdict (suggested: {t.suggested_verdict})</label><select disabled={ro5} value={v("verdict") || ""} onChange={(e) => set("verdict", e.target.value || null)}><option value="">–</option>{options.verdicts.map((x: string) => <option key={x}>{x}</option>)}</select></div>
-            <div className="field"><label>Merge into (topic or candidate code)</label><input disabled={ro5} value={v("merge_target_code") || ""} onChange={(e) => set("merge_target_code", e.target.value)} /></div>
+            <div className="field"><label>Merge into (lead topic or candidate) <Info term="subtopic" /></label>
+              <input disabled={ro5} list="merge-targets" value={v("merge_target_code") || ""} onChange={(e) => set("merge_target_code", e.target.value.toUpperCase())} placeholder="e.g. E01 or K03" />
+              <datalist id="merge-targets">{(options.merge_targets || []).map((m: any) => <option key={m.code} value={m.code}>{m.label}</option>)}</datalist>
+              {v("verdict") === "Merge" && <span className="small muted">As a sub-topic it follows its lead automatically into the lead's candidate.</span>}</div>
           </div>
           <button className="primary" disabled={ro5 || !Object.keys(f).length} onClick={() => save.mutate(f)}>Save Layer 2</button>
         </>
@@ -153,7 +157,80 @@ function TopicDrawer({ initialTab, eid, t, options, approved, onClose, onSaved }
           <button className="primary" disabled={ro6 || !Object.keys(f).length} onClick={() => save.mutate(f)}>Save Layer 3</button>
         </>
       )}
+      {tab === "gaps" && <GapPanel eid={eid} t={t} ro={approved(5)} onSaved={onSaved} />}
       {tab === "history" && <History objectId={t.id} />}
     </Drawer>
+  );
+}
+
+const VC_GROUPS: [string, number][] = [["U", 8], ["C", 10], ["D", 11]];
+function expandNodes(text: string): Set<string> {
+  const out = new Set<string>();
+  const re = /\b([UCD])(\d{1,2})(?:\s*[-–]\s*\1?(\d{1,2}))?\b/gi;
+  let m;
+  while ((m = re.exec(text))) {
+    const lo = +m[2], hi = +(m[3] || m[2]);
+    for (let i = Math.min(lo, hi); i <= Math.max(lo, hi); i++) out.add(m[1].toUpperCase() + i);
+  }
+  return out;
+}
+/** Click chips to pick nodes (US-7.1). Stored as text, e.g. "C3, D3, D4". */
+function NodePicker({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
+  const on = expandNodes(value);
+  const toggle = (c: string) => {
+    const next = new Set(on); next.has(c) ? next.delete(c) : next.add(c);
+    const order = (x: string) => "UCD".indexOf(x[0]) * 100 + +x.slice(1);
+    onChange([...next].sort((a, b) => order(a) - order(b)).join(", "));
+  };
+  return (
+    <div className="node-picker" role="group" aria-label="Value-chain nodes">
+      {VC_GROUPS.map(([g, n]) => (
+        <div key={g} className="np-row"><span className="np-lbl">{g === "U" ? "Upstream" : g === "C" ? "Core" : "Downstream"}</span>
+          {Array.from({ length: n }, (_, i) => `${g}${i + 1}`).map((c) => (
+            <button type="button" key={c} disabled={disabled} aria-pressed={on.has(c)} className={on.has(c) ? "on" : ""} onClick={() => toggle(c)}>{c}</button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** US-8.4: say what evidence is missing and link it to request items. */
+function GapPanel({ eid, t, ro, onSaved }: any) {
+  const qc = useQueryClient();
+  const docs = useQuery({ queryKey: ["documents", eid, "all"], queryFn: () => api<any[]>(`/engagements/${eid}/documents`) });
+  const [note, setNote] = useState(t.evidence_gap_note || "");
+  const [pick, setPick] = useState("");
+  const [title, setTitle] = useState("");
+  const done = () => { setPick(""); setTitle(""); qc.invalidateQueries({ queryKey: ["documents", eid, "all"] }); onSaved(); };
+  const save = useMutation({ mutationFn: (body: any) => api(`/assessments/${t.id}/evidence-gap`, { body }), onSuccess: done });
+  const linked = (docs.data || []).filter((d) => (d.linked_topic_codes || []).includes(t.code));
+  const others = (docs.data || []).filter((d) => !(d.linked_topic_codes || []).includes(t.code));
+  return (
+    <>
+      <p className="small muted">Write what evidence is missing for this topic, then link the request item that should fill it, or create a new request. Linked requests appear in the bank's request list and in the evidence-gap list.</p>
+      <ErrorBox error={save.error} />
+      <div className="field"><label htmlFor="gapnote">What is missing</label><textarea id="gapnote" disabled={ro} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. No breakdown of collateral by flood zone" /></div>
+      <button disabled={ro} onClick={() => save.mutate({ note })}>Save note</button>
+      <h3 style={{ marginTop: 16 }}>Linked request items ({linked.length})</h3>
+      {linked.length === 0 ? <p className="small muted">None yet.</p> : (
+        <table><thead><tr><th>Code</th><th>Request</th><th>Status</th></tr></thead>
+          <tbody>{linked.map((d) => <tr key={d.id}><td>{d.code}</td><td>{d.title}</td><td><Badge v={d.status} cls="x" /></td></tr>)}</tbody></table>
+      )}
+      {!ro && (
+        <div className="grid g2" style={{ marginTop: 10 }}>
+          <div className="card" style={{ padding: 10 }}>
+            <b>Link an existing request</b>
+            <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Request item"><option value="">Choose…</option>{others.map((d) => <option key={d.id} value={d.id}>{d.code} {d.title} ({d.status})</option>)}</select>
+            <button style={{ marginTop: 6 }} disabled={!pick} onClick={() => save.mutate({ document_id: pick, note })}>Link</button>
+          </div>
+          <div className="card" style={{ padding: 10 }}>
+            <b>Create a new request for this gap</b>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What to ask the bank for" aria-label="New request title" />
+            <button style={{ marginTop: 6 }} disabled={!title.trim()} onClick={() => save.mutate({ title, note, purpose: note || undefined })}>Create request</button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

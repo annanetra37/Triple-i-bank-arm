@@ -15,7 +15,8 @@ export default function Documents() {
   const [view, setView] = useState("all");
   const [sel, setSel] = useState<any>(null);
   const [adding, setAdding] = useState(false);
-  const docs = useQuery({ queryKey: ["documents", eid, view], queryFn: () => api<any[]>(`/engagements/${eid}/documents?view=${view}`) });
+  const docs = useQuery({ queryKey: ["documents", eid, view], queryFn: () => api<any[]>(`/engagements/${eid}/documents?view=${view}`), enabled: view !== "gaps" });
+  const gaps = useQuery({ queryKey: ["evidence-gaps", eid], queryFn: () => api<any[]>(`/engagements/${eid}/evidence-gaps`), enabled: view === "gaps" });
   const refresh = () => qc.invalidateQueries({ queryKey: ["documents", eid] });
   const bank = data?.is_bank_user && !has("consultant", "lead_reviewer");
   return (
@@ -28,8 +29,23 @@ export default function Documents() {
           {!bank && <button className="primary" disabled={approved(1)} onClick={() => setAdding(true)}>Add request</button>}
         </div>
       </div>
-      <Tabs value={view} onChange={setView} tabs={[["all", "All files"], ["open", "Open requests"], ["evidence", "Evidence used"]]} />
-      <ErrorBox error={docs.error} />
+      <Tabs value={view} onChange={setView} tabs={bank ? [["all", "All files"], ["open", "Open requests"]] : [["all", "All files"], ["open", "Open requests"], ["evidence", "Evidence used"], ["gaps", "Evidence gaps by topic"]]} />
+      <ErrorBox error={docs.error || gaps.error} />
+      {view === "gaps" ? (
+        <div className="tablewrap">
+          <p className="small muted">Topics with a missing-evidence note or a linked request that is not fully received. Add gaps from a topic's <b>Evidence gaps</b> tab in Screening.</p>
+          <table>
+            <thead><tr><th>Topic</th><th>What is missing</th><th>Linked requests</th><th className="num">Open</th></tr></thead>
+            <tbody>
+              {(gaps.data || []).map((g) => (
+                <tr key={g.topic_id}><td><b>{g.code}</b> {g.name}</td><td className="small">{g.note || "–"}</td>
+                  <td className="small">{g.requests.map((r: any) => `${r.code} (${r.status})`).join(", ") || "–"}</td><td className="num">{g.open}</td></tr>
+              ))}
+              {gaps.isSuccess && gaps.data.length === 0 && <tr><td colSpan={4} className="muted">No evidence gaps recorded.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      ) : (
       <div className="tablewrap">
         <table>
           <thead><tr><th>Code</th><th>Req.</th><th>Title</th><th>Status</th><th>Priority</th><th>Owner</th><th>Due</th><th>Files</th><th className="num">Times cited</th></tr></thead>
@@ -43,6 +59,7 @@ export default function Documents() {
           </tbody>
         </table>
       </div>
+      )}
       {sel && <DocDrawer eid={eid} doc={(docs.data || []).find((x) => x.id === sel.id) || sel} bank={!!bank} readOnly={approved(1)} onClose={() => setSel(null)} onChange={refresh} />}
       {adding && <AddDoc eid={eid} onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh(); }} />}
     </>

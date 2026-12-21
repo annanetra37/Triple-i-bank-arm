@@ -10,6 +10,7 @@ import Profile from "./pages/Profile";
 import Documents from "./pages/Documents";
 import LoanBook from "./pages/LoanBook";
 import Topics from "./pages/Topics";
+import ValueChain from "./pages/ValueChain";
 import Peers from "./pages/Peers";
 import Grouping from "./pages/Grouping";
 import Scoring from "./pages/Scoring";
@@ -133,6 +134,7 @@ export default function App() {
         <Route path="/e/:eid/profile" element={<Profile />} />
         <Route path="/e/:eid/documents" element={<Documents />} />
         <Route path="/e/:eid/loanbook" element={<LoanBook />} />
+        <Route path="/e/:eid/value-chain" element={<ValueChain />} />
         <Route path="/e/:eid/topics" element={<Topics />} />
         <Route path="/e/:eid/peers" element={<Peers />} />
         <Route path="/e/:eid/grouping" element={<Grouping />} />
