@@ -17,6 +17,7 @@ import Scoring from "./pages/Scoring";
 import Results from "./pages/Results";
 import Checks from "./pages/Checks";
 import Exports from "./pages/Exports";
+import ExcelImport from "./pages/ExcelImport";
 import AuditLog from "./pages/AuditLog";
 import Library from "./pages/Library";
 import Admin from "./pages/Admin";
@@ -87,6 +88,7 @@ function Shell() {
                 </div>
               );
             })}
+            {!bankOnly && <NavLink to={`/e/${eid}/import`} className="side-step"><span className="stepno">⇅</span>Excel import</NavLink>}
             {!bankOnly && <NavLink to={`/e/${eid}/audit`} className="side-step"><span className="stepno">⟲</span>History (audit)</NavLink>}
           </div>
         )}
@@ -142,6 +144,7 @@ export default function App() {
         <Route path="/e/:eid/results" element={<Results />} />
         <Route path="/e/:eid/checks" element={<Checks />} />
         <Route path="/e/:eid/exports" element={<Exports />} />
+        <Route path="/e/:eid/import" element={<ExcelImport />} />
         <Route path="/e/:eid/audit" element={<AuditLog />} />
       </Route>
       <Route path="/go/step/:n" element={<GoToStep />} />
