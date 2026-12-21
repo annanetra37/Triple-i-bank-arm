@@ -19,12 +19,13 @@ from ..deps import client_ip, current_user, get_db
 from ..models import Tenant, User
 from ..security import (
     REQUIRES_2FA,
-    decode_token,
+    decode_claims,
     hash_password,
     jwt_secret,
     make_token,
     new_totp_secret,
     role_names,
+    session_revoked,
     verify_password,
     verify_totp,
 )
@@ -138,12 +139,14 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 @router.post("/refresh")
 def refresh(body: RefreshIn, db: Session = Depends(get_db)):
     try:
-        uid = decode_token(body.refresh_token, "refresh")
+        uid, iat = decode_claims(body.refresh_token, "refresh")
     except jwt.PyJWTError:
         raise HTTPException(401, "Invalid refresh token")
     user = db.get(User, uid)
     if not user or user.archived_at:
         raise HTTPException(401, "User not found")
+    if session_revoked(user, iat):
+        raise HTTPException(401, "Signed out by an administrator")
     return {"access_token": make_token(user.id), "refresh_token": make_token(user.id, "refresh")}
 
 

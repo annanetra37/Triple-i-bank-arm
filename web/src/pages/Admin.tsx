@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../api";
+import { api, download, fmt } from "../api";
 import { ROLE_LABELS } from "../auth";
-import { ErrorBox, Modal } from "../components/ui";
+import { ErrorBox, Info, Modal } from "../components/ui";
 
 export default function Admin() {
   const qc = useQueryClient();
@@ -42,6 +42,7 @@ export default function Admin() {
             ))}</tbody></table>
         </div>
       </div>
+      <AccessReview />
       {userOpen && <InviteUser tenants={tenants.data || []} onClose={() => setUserOpen(false)} onDone={(pw: string | null) => { setUserOpen(false); setSecret(pw); qc.invalidateQueries({ queryKey: ["users"] }); }} />}
       {secret && <Modal title="Temporary password" onClose={() => setSecret(null)}><p>Give this to the user through a secure channel. They should change it on first login (Account page).</p><p><code style={{ fontSize: 16 }}>{secret}</code></p></Modal>}
     </>
@@ -63,5 +64,38 @@ function InviteUser({ tenants, onClose, onDone }: any) {
       <p className="small muted">A temporary password is generated and shown once.</p>
       <button className="primary" disabled={!f.name || !f.email || (f.role.startsWith("bank_") && !f.tenant_id)} onClick={() => m.mutate()}>Invite</button>
     </Modal>
+  );
+}
+
+/** US-1.5: who has access, when they last signed in, recent sessions; sign out everywhere or deactivate. */
+function AccessReview() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["access-review"], queryFn: () => api<any[]>("/admin/access-review") });
+  const done = () => { qc.invalidateQueries({ queryKey: ["access-review"] }); qc.invalidateQueries({ queryKey: ["users"] }); };
+  const signOut = useMutation({ mutationFn: (id: string) => api(`/admin/users/${id}/sign-out-everywhere`, { method: "POST" }), onSuccess: done });
+  const active = useMutation({ mutationFn: ({ id, on }: any) => api(`/admin/users/${id}/active`, { body: { active: on } }), onSuccess: done });
+  const [staleOnly, setStaleOnly] = useState(false);
+  const rows = (q.data || []).filter((r) => !staleOnly || r.stale);
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h3>Access review <Info label="Access review" text="Do this every quarter: check who still needs access. Stale means no sign-in for 90 days. Sign out everywhere ends all of a person's sessions at once; deactivate also stops them signing in. Both need a reason and are audited." /></h3>
+        <div className="row"><label className="small"><input type="checkbox" checked={staleOnly} onChange={(e) => setStaleOnly(e.target.checked)} /> stale only</label>
+          <button onClick={() => download("/admin/access-review.csv", "access-review.csv")}>Download for the quarterly review (CSV)</button></div>
+      </div>
+      <ErrorBox error={q.error || signOut.error || active.error} />
+      <div className="tablewrap"><table>
+        <thead><tr><th>User</th><th>Roles</th><th>Engagements</th><th>Last sign-in</th><th>Recent sessions</th><th /></tr></thead>
+        <tbody>{rows.map((r) => (
+          <tr key={r.id} style={r.active ? {} : { opacity: 0.55 }}>
+            <td>{r.name}<div className="small muted">{r.email}{r.two_factor ? " · 2FA" : ""}{!r.active && " · deactivated"}</div></td>
+            <td className="small">{r.roles.join(", ") || "–"}</td><td className="small">{r.engagements.join(", ") || "–"}</td>
+            <td className="small">{r.last_login ? fmt.dt(r.last_login) : "never"}{r.stale && <div><span className="badge b-warning">stale</span></div>}</td>
+            <td className="small">{r.recent_sessions.map((s: any, i: number) => <div key={i}>{fmt.dt(s.at)}{s.ip ? ` · ${s.ip}` : ""}</div>)}{r.recent_sessions.length === 0 && "–"}</td>
+            <td className="small">{r.active && <div><button className="link" onClick={() => signOut.mutate(r.id)}>Sign out everywhere</button></div>}
+              <button className="link" onClick={() => active.mutate({ id: r.id, on: !r.active })}>{r.active ? "Deactivate" : "Reactivate"}</button></td>
+          </tr>))}</tbody>
+      </table></div>
+    </div>
   );
 }

@@ -61,10 +61,21 @@ def make_token(user_id: uuid.UUID, kind: str = "access") -> str:
 
 
 def decode_token(token: str, kind: str = "access") -> uuid.UUID:
+    return decode_claims(token, kind)[0]
+
+
+def decode_claims(token: str, kind: str = "access") -> tuple[uuid.UUID, int]:
+    """(user id, issued-at seconds) of a valid token of this kind."""
     data = jwt.decode(token, jwt_secret(), algorithms=["HS256"])
     if data.get("typ") != kind:
         raise jwt.InvalidTokenError("wrong token type")
-    return uuid.UUID(data["sub"])
+    return uuid.UUID(data["sub"]), int(data.get("iat") or 0)
+
+
+def session_revoked(user, issued_at: int) -> bool:
+    """True if the user was signed out everywhere after this token was issued."""
+    r = getattr(user, "sessions_revoked_at", None)
+    return r is not None and issued_at < int(r.timestamp())
 
 
 def new_totp_secret() -> str:

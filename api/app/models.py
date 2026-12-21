@@ -108,6 +108,7 @@ class User(Common, Base):
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Yerevan")
+    sessions_revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     roles: Mapped[list["RoleAssignment"]] = relationship(
         back_populates="user", lazy="selectin", primaryjoin="and_(User.id==RoleAssignment.user_id, RoleAssignment.archived_at.is_(None))"
     )

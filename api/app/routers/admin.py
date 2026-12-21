@@ -150,3 +150,110 @@ def reset_2fa(user_id: uuid.UUID, user: User = Depends(current_user), db: Sessio
     target.totp_enabled, target.totp_secret = False, None
     audit.log(db, "two_factor_reset", target)
     return {"ok": True}
+
+
+# --------------------------------------------------------------------------- access review (US-1.5)
+
+
+def _access_rows(db: Session) -> list[dict]:
+    from datetime import timedelta
+
+    from sqlalchemy import func
+
+    from ..config import get_settings
+    from ..models import AuditEvent, Engagement, EngagementMember
+
+    tenants = {t.id: t.code for t in db.execute(select(Tenant)).scalars()}
+    last = dict(db.execute(select(AuditEvent.user_id, func.max(AuditEvent.ts)).where(AuditEvent.action == "login")
+                           .group_by(AuditEvent.user_id)).all())
+    window = utcnow() - timedelta(days=get_settings().refresh_token_days)
+    logins = db.execute(select(AuditEvent.user_id, AuditEvent.ts, AuditEvent.ip).where(
+        AuditEvent.action == "login", AuditEvent.ts >= window).order_by(AuditEvent.ts.desc())).all()
+    engs = {e.id: e.code for e in db.execute(select(Engagement)).scalars()}
+    members: dict = {}
+    for m in db.execute(select(EngagementMember).where(EngagementMember.archived_at.is_(None))).scalars():
+        members.setdefault(m.user_id, []).append(engs.get(m.engagement_id, "?"))
+    out = []
+    for u in db.execute(select(User).order_by(User.email)).scalars():
+        sessions = [{"at": ts.isoformat(), "ip": ip} for uid, ts, ip in logins
+                    if uid == u.id and (u.sessions_revoked_at is None or ts > u.sessions_revoked_at)]
+        lst = last.get(u.id)
+        out.append({
+            "id": str(u.id), "email": u.email, "name": u.name, "active": u.archived_at is None,
+            "roles": [f"{r.role}" + (f" ({tenants.get(r.tenant_id)})" if r.tenant_id else "") for r in u.roles
+                      if r.archived_at is None],
+            "engagements": sorted(members.get(u.id, [])), "two_factor": u.totp_enabled,
+            "last_login": lst.isoformat() if lst else None,
+            "stale": u.archived_at is None and (lst is None or lst < utcnow() - timedelta(days=90)),
+            "recent_sessions": sessions[:5], "sessions_revoked_at": u.sessions_revoked_at.isoformat()
+            if u.sessions_revoked_at else None,
+        })
+    return out
+
+
+@router.get("/access-review")
+def access_review(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Who has access, last sign-in, recent sessions; stale = no sign-in for 90 days (US-1.5)."""
+    require(db, user, "manage_users")
+    return _access_rows(db)
+
+
+@router.get("/access-review.csv")
+def access_review_csv(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    import csv
+    import io
+
+    from fastapi.responses import StreamingResponse
+
+    require(db, user, "manage_users")
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["email", "name", "active", "roles", "engagements", "two_factor", "last_login", "stale_90_days"])
+    for r in _access_rows(db):
+        w.writerow([r["email"], r["name"], r["active"], "; ".join(r["roles"]), "; ".join(r["engagements"]),
+                    r["two_factor"], r["last_login"] or "never", r["stale"]])
+    audit.log(db, "access_review_export", None, object_type="users")
+    return StreamingResponse(io.BytesIO(buf.getvalue().encode("utf-8-sig")), media_type="text/csv",
+                             headers={"Content-Disposition": 'attachment; filename="access-review.csv"'})
+
+
+def _need_reason(db: Session) -> str:
+    reason = (audit.get_context(db).reason or "").strip()
+    if not reason:
+        raise HTTPException(422, {"reason_required": ["access"], "message": "A reason is required"})
+    return reason
+
+
+@router.post("/users/{user_id}/sign-out-everywhere")
+def sign_out_everywhere(user_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(db, user, "manage_users")
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(404, "User not found")
+    _need_reason(db)
+    target.sessions_revoked_at = utcnow()
+    audit.log(db, "sessions_revoked", target)
+    return {"ok": True}
+
+
+class ActiveIn(BaseModel):
+    active: bool
+
+
+@router.post("/users/{user_id}/active")
+def set_active(user_id: uuid.UUID, body: ActiveIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Deactivate (or reactivate) an account: it can no longer sign in, and its sessions end."""
+    require(db, user, "manage_users")
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(404, "User not found")
+    if target.id == user.id and not body.active:
+        raise HTTPException(422, "You cannot deactivate your own account")
+    _need_reason(db)
+    if body.active:
+        target.archived_at = None
+    else:
+        target.archived_at = utcnow()
+        target.sessions_revoked_at = utcnow()
+    audit.log(db, "user_reactivated" if body.active else "user_deactivated", target)
+    return {"ok": True, "active": body.active}
