@@ -328,6 +328,10 @@ class DocumentVersion(EngagementScoped, Base):
     size: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64))
     storage_key: Mapped[str] = mapped_column(String(500))
+    # Virus scan (US-5.4): not_scanned / clean / infected / scan_failed. Only not_scanned and clean download.
+    scan_status: Mapped[str] = mapped_column(String(16), default="not_scanned", server_default="not_scanned")
+    scan_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     document: Mapped[Document] = relationship(back_populates="versions")
 
 

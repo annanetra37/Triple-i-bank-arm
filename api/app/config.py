@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     s3_endpoint_url: str | None = None
     s3_region: str | None = None
     storage_dir: str = "./storage"
+    s3_direct_upload: bool = False
     # bootstrap
     admin_email: str | None = None
     admin_password: str | None = None

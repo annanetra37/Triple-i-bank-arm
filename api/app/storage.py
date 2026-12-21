@@ -49,3 +49,33 @@ def signed_url(key: str, filename: str, seconds: int = 300) -> str | None:
                 "ResponseContentDisposition": f'attachment; filename="{filename}"'},
         ExpiresIn=seconds,
     )
+
+
+def direct_upload() -> bool:
+    """Browser uploads straight to the bucket with a signed URL (needs CORS on the bucket)."""
+    return using_s3() and bool(get_settings().s3_direct_upload)
+
+
+def signed_put_url(key: str, content_type: str | None, seconds: int = 600) -> str:
+    params = {"Bucket": get_settings().s3_bucket, "Key": key}
+    if content_type:
+        params["ContentType"] = content_type
+    return _s3().generate_presigned_url("put_object", Params=params, ExpiresIn=seconds)
+
+
+def bucket_report() -> dict:
+    """For the nightly job: versioning on and no public access (US-0.3)."""
+    if not using_s3():
+        return {"bucket": None}
+    c, b = _s3(), get_settings().s3_bucket
+    out: dict = {"bucket": b}
+    try:
+        out["versioning"] = c.get_bucket_versioning(Bucket=b).get("Status", "Off")
+    except Exception as e:  # provider may not support it
+        out["versioning"] = f"unknown ({e.__class__.__name__})"
+    try:
+        cfg = c.get_public_access_block(Bucket=b)["PublicAccessBlockConfiguration"]
+        out["public_access_blocked"] = all(cfg.values())
+    except Exception as e:
+        out["public_access_blocked"] = f"unknown ({e.__class__.__name__})"
+    return out

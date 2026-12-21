@@ -11,8 +11,9 @@ RUN npm run build
 
 FROM node:22-bookworm-slim AS node
 
-FROM python:3.12-slim
+FROM python:3.12-slim-trixie
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+# Debian 13's postgresql-client is version 17: pg_dump must be at least as new as the server.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends postgresql-client \
  && rm -rf /var/lib/apt/lists/*

@@ -281,3 +281,6 @@ a.sh-card:hover { border-color: var(--brand-2); }
 .tfa-steps { padding-left: 20px; margin: 8px 0 0; display: grid; gap: 12px; }
 .tfa-steps li > span { display: block; margin-top: 4px; }
 .tfa-qr { display: block; width: 180px; height: 180px; margin: 8px 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; image-rendering: pixelated; }
+.scan { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+.scan-ok { background: #e3f3df; color: #1d6b2c; } .scan-err { background: #fdecea; color: #b42318; }
+.scan-warn { background: #fff4e0; color: #8a5300; } .scan-muted { color: var(--muted); }

@@ -15,10 +15,10 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import audit, storage
+from .. import audit, clamav, mailer, storage
 from ..deps import current_user, engagement_for, get_db, require
-from ..models import Citation, Document, DocumentVersion, User, utcnow
-from ..security import bank_tenants, role_names
+from ..models import Citation, Document, DocumentVersion, Engagement, EngagementMember, User, utcnow
+from ..security import bank_tenants, is_bank_user, role_names
 from ..util import apply, check_version, to_dict
 
 router = APIRouter(tags=["documents"])
@@ -125,31 +125,124 @@ def archive_document(did: uuid.UUID, user: User = Depends(current_user), db: Ses
     return {"ok": True}
 
 
-@router.post("/documents/{did}/upload")
-async def upload(did: uuid.UUID, file: UploadFile = File(...), user: User = Depends(current_user),
-                 db: Session = Depends(get_db)):
+def _store_version(db: Session, user: User, eng: Engagement, d: Document, data: bytes, filename: str,
+                   content_type: str | None, key: str | None = None, vid: uuid.UUID | None = None) -> DocumentVersion:
+    """Hash, virus-scan and record a new version. The file is downloadable only if clean or not scanned."""
+    sha = hashlib.sha256(data).hexdigest()
+    no = (max([v.version_no for v in d.versions], default=0)) + 1
+    vid = vid or uuid.uuid4()
+    if key is None:
+        key = f"tenants/{eng.tenant_id}/{eng.id}/documents/{d.id}/v{no}-{vid}"
+        storage.put(db, key, data, content_type)
+    status, detail = clamav.scan(data)
+    v = DocumentVersion(id=vid, tenant_id=eng.tenant_id, engagement_id=eng.id, document_id=d.id, version_no=no,
+                        filename=filename or "file", content_type=content_type, size=len(data),
+                        sha256=sha, storage_key=key, scan_status=status, scan_detail=detail,
+                        scanned_at=utcnow() if status != "not_scanned" else None)
+    db.add(v)
+    if status in ("clean", "not_scanned") and d.status in ("Not requested", "Requested"):
+        d.status = "Received"
+        d.received_at = d.received_at or utcnow()
+    db.flush()
+    audit.log(db, "upload", v, new_value={"sha256": sha, "size": len(data), "version_no": no, "scan": status})
+    if status == "infected":
+        audit.log(db, "virus_found", v, new_value={"detail": detail})
+    if is_bank_user(user):
+        _notify_team(db, eng, d, v, user)
+    return v
+
+
+def _notify_team(db: Session, eng: Engagement, d: Document, v: DocumentVersion, user: User) -> None:
+    """US-5.5: tell the consultant team when the bank uploads."""
+    emails = db.execute(select(User.email).join(EngagementMember, EngagementMember.user_id == User.id).where(
+        EngagementMember.engagement_id == eng.id, EngagementMember.archived_at.is_(None),
+        User.archived_at.is_(None))).scalars().all()
+    if not emails:
+        return
+    link = mailer.app_link(f"/e/{eng.id}/documents")
+    mailer.send(list(emails), f"[{eng.code}] {user.name} uploaded {d.code} {d.title}",
+                f"{user.name} ({user.email}) uploaded a new file to {d.code} {d.title}:\n\n"
+                f"  {v.filename} (version {v.version_no}, {v.size:,} bytes, scan: {v.scan_status})\n\n"
+                f"Open the document register: {link}\n")
+
+
+def _doc_for_upload(db: Session, user: User, did: uuid.UUID) -> tuple[Document, Engagement]:
     d = db.get(Document, did)
     if d is None:
         raise HTTPException(404, "Document not found")
     eng = engagement_for(db, user, d.engagement_id)
     require(db, user, "upload_documents", eng.tenant_id)
+    return d, eng
+
+
+@router.post("/documents/{did}/upload")
+async def upload(did: uuid.UUID, file: UploadFile = File(...), user: User = Depends(current_user),
+                 db: Session = Depends(get_db)):
+    d, eng = _doc_for_upload(db, user, did)
     data = await file.read()
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "File larger than 50 MB")
-    sha = hashlib.sha256(data).hexdigest()
-    no = (max([v.version_no for v in d.versions], default=0)) + 1
-    vid = uuid.uuid4()
-    key = f"tenants/{eng.tenant_id}/{eng.id}/documents/{d.id}/v{no}-{vid}"
-    storage.put(db, key, data, file.content_type)
-    v = DocumentVersion(id=vid, tenant_id=eng.tenant_id, engagement_id=eng.id, document_id=d.id, version_no=no,
-                        filename=file.filename or "file", content_type=file.content_type, size=len(data),
-                        sha256=sha, storage_key=key)
-    db.add(v)
-    if d.status in ("Not requested", "Requested"):
-        d.status = "Received"
-        d.received_at = d.received_at or utcnow()
-    db.flush()
-    audit.log(db, "upload", v, new_value={"sha256": sha, "size": len(data), "version_no": no})
+    v = _store_version(db, user, eng, d, data, file.filename or "file", file.content_type)
+    return to_dict(v)
+
+
+# Direct upload to the bucket with a signed URL (US-0.3). Used by the app when S3_DIRECT_UPLOAD is on.
+class UploadUrlIn(BaseModel):
+    filename: str
+    content_type: str | None = None
+    size: int
+
+
+class UploadDoneIn(BaseModel):
+    key: str
+    filename: str
+    content_type: str | None = None
+
+
+@router.get("/storage/info")
+def storage_info(user: User = Depends(current_user)):
+    return {"direct_upload": storage.direct_upload(), "virus_scan": clamav.enabled(), "max_mb": MAX_UPLOAD // (1024 * 1024)}
+
+
+@router.post("/documents/{did}/upload-url")
+def upload_url(did: uuid.UUID, body: UploadUrlIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    d, eng = _doc_for_upload(db, user, did)
+    if not storage.direct_upload():
+        raise HTTPException(409, "Direct upload is off: send the file to /documents/{id}/upload")
+    if body.size > MAX_UPLOAD:
+        raise HTTPException(413, "File larger than 50 MB")
+    key = f"tenants/{eng.tenant_id}/{eng.id}/documents/{d.id}/incoming-{uuid.uuid4()}"
+    return {"key": key, "url": storage.signed_put_url(key, body.content_type)}
+
+
+@router.post("/documents/{did}/upload-complete")
+def upload_complete(did: uuid.UUID, body: UploadDoneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    d, eng = _doc_for_upload(db, user, did)
+    prefix = f"tenants/{eng.tenant_id}/{eng.id}/documents/{d.id}/incoming-"
+    if not body.key.startswith(prefix):
+        raise HTTPException(400, "This upload key does not belong to this document")
+    try:
+        data = storage.get(db, body.key)
+    except Exception:
+        raise HTTPException(400, "The file did not arrive in storage. Try the upload again.")
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "File larger than 50 MB")
+    v = _store_version(db, user, eng, d, data, body.filename, body.content_type, key=body.key)
+    return to_dict(v)
+
+
+@router.post("/document-versions/{vid}/rescan")
+def rescan(vid: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    v = db.get(DocumentVersion, vid)
+    if v is None:
+        raise HTTPException(404, "Not found")
+    eng = engagement_for(db, user, v.engagement_id)
+    require(db, user, "upload_documents", eng.tenant_id)
+    status, detail = clamav.scan(storage.get(db, v.storage_key))
+    v.scan_status, v.scan_detail, v.scanned_at = status, detail, utcnow()
+    audit.log(db, "virus_scan", v, new_value={"scan": status, "detail": detail})
+    if status == "infected":
+        audit.log(db, "virus_found", v, new_value={"detail": detail})
     return to_dict(v)
 
 
@@ -159,6 +252,10 @@ def download(vid: uuid.UUID, user: User = Depends(current_user), db: Session = D
     if v is None:
         raise HTTPException(404, "Not found")
     engagement_for(db, user, v.engagement_id)
+    if v.scan_status == "infected":
+        raise HTTPException(423, f"Blocked: the virus scan found {v.scan_detail or 'a threat'} in this file.")
+    if v.scan_status == "scan_failed":
+        raise HTTPException(423, "Not available yet: the virus scan could not run. Use Rescan, or ask an admin.")
     audit.log(db, "download", v)
     url = storage.signed_url(v.storage_key, v.filename)
     if url:
