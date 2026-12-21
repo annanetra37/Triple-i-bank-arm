@@ -108,6 +108,7 @@ class User(Common, Base):
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Yerevan")
+    sessions_revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     roles: Mapped[list["RoleAssignment"]] = relationship(
         back_populates="user", lazy="selectin", primaryjoin="and_(User.id==RoleAssignment.user_id, RoleAssignment.archived_at.is_(None))"
     )
@@ -267,6 +268,7 @@ class Engagement(Common, Base):
     profile: Mapped[dict] = mapped_column(JSONType, default=dict)
     horizons: Mapped[dict] = mapped_column(JSONType, default=dict)
     export_counter: Mapped[int] = mapped_column(Integer, default=0)
+    workshop_mode: Mapped[bool] = mapped_column(Boolean, default=False)
     last_input_change_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     @property
@@ -473,7 +475,7 @@ SCORE_FIELDS = [
 
 class ScoringRow(EngagementScoped, Base):
     __tablename__ = "scoring_rows"
-    __reason_fields__ = set(SCORE_FIELDS) | {"chosen_horizon", "event_basis", "provisional"}
+    __reason_fields__ = set(SCORE_FIELDS) | {"chosen_horizon", "event_basis", "provisional", "decision"}
     __step__ = {f: 8 for f in SCORE_FIELDS + ["event_basis", "chosen_horizon", "event_description", "rationale"]}
     candidate_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("candidates.id"), index=True)
     code: Mapped[str] = mapped_column(String(24))
@@ -500,8 +502,14 @@ class ScoringRow(EngagementScoped, Base):
     provisional_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     funding_sources: Mapped[list] = mapped_column(JSONType, default=list)
     linked_request_codes: Mapped[list] = mapped_column(JSONType, default=list)
+    # Workshop decision for Medium rows (US-13.2)
+    decision: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    decision_rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decision_maker: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+DECISIONS = ["Report", "Do not report", "Describe under risk management"]
 FUNDING_TAGS = ["Green", "MSME", "Other"]
 
 

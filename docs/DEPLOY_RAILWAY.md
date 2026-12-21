@@ -100,6 +100,52 @@ Secrets live only in Railway variables, never in the repository.
    password.
 5. Open `https://<web domain>/guide.html` to check the guide.
 
+## Step 6 (optional): virus scan, email, backups test and direct uploads
+
+None of these is needed to start. Add them when you go live.
+
+**Virus scan of uploads (ClamAV).** New service → Docker Image → `clamav/clamav:stable`, name it
+`clamav`, no public domain. It needs about 3 GB of memory and takes a few minutes to load its
+signatures on first start. Then on **api** (and **worker**) add
+`CLAMAV_HOST` = `clamav.railway.internal` (port `3310` is the default; set `CLAMAV_PORT` if you change it).
+Every uploaded file then shows *clean* or *infected*; infected files cannot be downloaded or cited.
+Without ClamAV, files show *not scanned* and still work.
+
+**Email (password reset, upload notices).** On **api** add the SMTP settings of your mail provider:
+
+| Variable | Value |
+|---|---|
+| `SMTP_HOST` | e.g. `smtp.sendgrid.net`, `smtp.office365.com` |
+| `SMTP_PORT` | `587` (default) |
+| `SMTP_USER`, `SMTP_PASSWORD` | the provider's SMTP login |
+| `SMTP_FROM` | e.g. `Triple I ESG Toolkit <no-reply@yourdomain>` (the provider must allow this sender) |
+| `APP_URL` | the web address, e.g. `https://web-production-xxxx.up.railway.app` (used in links inside emails) |
+
+Without `SMTP_HOST`, "Forgot password" tells people to ask an Admin, and emails are only written to the log.
+
+**Two-factor sign-in.** Admin and Lead reviewer accounts must set up two-factor authentication at
+their next sign-in (an authenticator app such as Google or Microsoft Authenticator). This is on by
+default. Only for a test environment, `ENFORCE_2FA` = `false` on **api** switches the requirement off.
+
+**Restore test of the nightly backup.** On **nightly** add `RESTORE_CHECK` = `true`. After each backup
+it restores the dump into a scratch database (`emt_restore_check`), compares the audit-event count with
+the live database, logs `Restore check OK`, and removes the scratch database. A mismatch makes the
+nightly job fail, so Railway shows it in red. Run it on staging first.
+
+**Direct uploads to the bucket.** With a bucket configured, `S3_DIRECT_UPLOAD` = `true` on **api** makes
+browsers upload large files straight to the bucket with a short-lived signed link. The bucket then
+needs a CORS rule that allows `PUT` from the web address. The nightly job warns if bucket versioning
+is off or public access is open.
+
+**Error monitoring (Sentry).** Create a Python project in Sentry, copy its DSN, and add
+`SENTRY_DSN` on **api**, **worker** and **nightly**. Errors are then reported with the service name,
+environment and commit. No personal data is sent: no request bodies, cookies, user details, tokens or
+reasons. A failed nightly check is reported too. `SENTRY_TRACES_SAMPLE_RATE` (default `0`) turns on
+performance tracing if you want it.
+
+**Login protection.** Sign-in, "forgot password" and reset are limited to 10 tries a minute per
+address (`LOGIN_RATE_PER_MINUTE`); with `REDIS_URL` set, the limit is shared by all api instances.
+
 ## Troubleshooting
 
 ### The web domain shows `{"detail":"Not Found"}` (and `/health` an error)
@@ -162,7 +208,15 @@ the password.
 
 ## Environments, CI and releases
 
-- **staging**: the default environment, connected to `main`: every merge deploys.
+Set up two environments, so changes are tried on test data before real bank data sees them:
+
+1. **staging**: the default environment, connected to `main`: every merge deploys. Use `SEED_DEMO` = `true`.
+2. **production**: Project Settings → Environments → **New environment** → *Duplicate* staging. In the
+   new environment give each service its own values: `SEED_DEMO` = `false`, `ENVIRONMENT` = `production`,
+   its own `ADMIN_EMAIL` / `ADMIN_PASSWORD`, its own bucket, and `RESTORE_CHECK` = `true` on nightly.
+   Duplicating copies the services, not the data: production gets its own empty Postgres.
+
+- **staging**: every merge to `main` deploys here.
 - **production**: Project Settings → Environments → New environment (duplicate staging), then set each
   production service's trigger branch to `production`. Release = fast-forward `production` to a tag.
 - **PR previews**: Project Settings → Environments → enable PR environments.

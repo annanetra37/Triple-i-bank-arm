@@ -19,6 +19,7 @@ export default function Documents() {
   const gaps = useQuery({ queryKey: ["evidence-gaps", eid], queryFn: () => api<any[]>(`/engagements/${eid}/evidence-gaps`), enabled: view === "gaps" });
   const refresh = () => qc.invalidateQueries({ queryKey: ["documents", eid] });
   const bank = data?.is_bank_user && !has("consultant", "lead_reviewer");
+  const remind = useMutation({ mutationFn: () => api<any>(`/engagements/${eid}/reminders`, { method: "POST" }) });
   return (
     <>
       <div className="topbar">
@@ -26,11 +27,15 @@ export default function Documents() {
           <p className="muted">One list for every document: requested, received and cited. {bank ? "Upload files or mark an item Not available with a comment." : "Saved views replace the old A6 / A4 / A8 sheets."}</p></div>
         <div className="row">
           <button onClick={() => download(`/engagements/${eid}/requests.xlsx`, "requests.xlsx")}>Export open requests (Excel)</button>
+          {!bank && <button onClick={() => remind.mutate()} disabled={remind.isPending} title="Emails the bank a list of requests past their due date. The nightly job also does this, at most once a week per request.">Remind the bank of overdue requests</button>}
           {!bank && <button className="primary" disabled={approved(1)} onClick={() => setAdding(true)}>Add request</button>}
         </div>
       </div>
       <Tabs value={view} onChange={setView} tabs={bank ? [["all", "All files"], ["open", "Open requests"]] : [["all", "All files"], ["open", "Open requests"], ["evidence", "Evidence used"], ["gaps", "Evidence gaps by topic"]]} />
-      <ErrorBox error={docs.error || gaps.error} />
+      <ErrorBox error={docs.error || gaps.error || remind.error} />
+      {remind.data && <div className={`alert ${remind.data.reminded ? "ok" : "info"}`}>{remind.data.overdue === 0 ? "No request is overdue." :
+        remind.data.reminded === 0 ? `${remind.data.overdue} overdue, but nobody at the bank has an account or email to remind.` :
+        `${remind.data.reminded} overdue request(s) ${remind.data.email_enabled ? "emailed" : "recorded (email is not set up, so nothing was sent)"} to ${remind.data.recipients.join(", ") || "nobody"}.`}</div>}
       {view === "gaps" ? (
         <div className="tablewrap">
           <p className="small muted">Topics with a missing-evidence note or a linked request that is not fully received. Add gaps from a topic's <b>Evidence gaps</b> tab in Screening.</p>

@@ -233,3 +233,82 @@ def set_peer_score(pid: uuid.UUID, body: PeerScoreIn, user: User = Depends(curre
     return to_dict(s)
 
 
+
+
+def _flatten(d, prefix=""):
+    out = {}
+    for k, v in (d or {}).items():
+        key = f"{prefix}{k}"
+        if isinstance(v, dict):
+            out |= _flatten(v, key + ".")
+        else:
+            out[key] = v
+    return out
+
+
+@router.get("/versions/{a_id}/diff/{b_id}")
+def diff_versions(a_id: uuid.UUID, b_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """What changed between two library versions: topics, requirements, peers and parameters (US-3.11)."""
+    a, b = db.get(LibraryVersion, a_id), db.get(LibraryVersion, b_id)
+    if a is None or b is None:
+        raise HTTPException(404, "Library version not found")
+
+    def topics(v):
+        return {t.code: t for t in db.execute(select(Topic).where(Topic.library_version_id == v.id,
+                                                                  Topic.archived_at.is_(None))).scalars()}
+
+    ta, tb = topics(a), topics(b)
+    t_fields = ("name", "theme", "description", "preset_role", "s2_relevant")
+    topic_changes = [{"code": c, "changes": [{"field": f, "before": getattr(ta[c], f), "after": getattr(tb[c], f)}
+                                             for f in t_fields if getattr(ta[c], f) != getattr(tb[c], f)]}
+                     for c in sorted(set(ta) & set(tb))]
+
+    def reqs(v, tmap):
+        names = {t.id: t.code for t in tmap.values()}
+        return {(r.code): (r, names.get(r.topic_id)) for r in db.execute(
+            select(Requirement).where(Requirement.library_version_id == v.id)).scalars()}
+
+    ra, rb = reqs(a, ta), reqs(b, tb)
+    req_changed = []
+    for c in sorted(set(ra) & set(rb)):
+        (x, xt), (y, yt) = ra[c], rb[c]
+        ch = [{"field": f, "before": getattr(x, f), "after": getattr(y, f)}
+              for f in ("standard", "paragraph", "text", "lens") if getattr(x, f) != getattr(y, f)]
+        if xt != yt:
+            ch.append({"field": "topic", "before": xt, "after": yt})
+        if ch:
+            req_changed.append({"code": c, "changes": ch})
+
+    def peers(v, tmap):
+        names = {t.id: t.code for t in tmap.values()}
+        out = {}
+        for p in db.execute(select(Peer).where(Peer.library_version_id == v.id)).scalars():
+            sc = {names.get(s.topic_id): s.score for s in db.execute(
+                select(PeerScore).where(PeerScore.peer_id == p.id, PeerScore.archived_at.is_(None))).scalars()}
+            out[p.name] = {"report_year": p.report_year, "scores": sc}
+        return out
+
+    pa, pb = peers(a, ta), peers(b, tb)
+    peer_changed = []
+    for n in sorted(set(pa) & set(pb)):
+        sa, sb = pa[n]["scores"], pb[n]["scores"]
+        ch = [{"topic": t, "before": sa.get(t), "after": sb.get(t)} for t in sorted(set(sa) | set(sb), key=str)
+              if sa.get(t) != sb.get(t)]
+        if ch or pa[n]["report_year"] != pb[n]["report_year"]:
+            peer_changed.append({"name": n, "report_year": [pa[n]["report_year"], pb[n]["report_year"]], "scores": ch})
+    fa, fb = _flatten(a.parameters), _flatten(b.parameters)
+    return {
+        "a": {"id": str(a.id), "code": a.code, "status": a.status},
+        "b": {"id": str(b.id), "code": b.code, "status": b.status, "change_notes": b.change_notes},
+        "topics": {"added": [{"code": c, "name": tb[c].name} for c in sorted(set(tb) - set(ta))],
+                   "removed": [{"code": c, "name": ta[c].name} for c in sorted(set(ta) - set(tb))],
+                   "changed": [t for t in topic_changes if t["changes"]]},
+        "requirements": {"added": [{"code": c, "standard": rb[c][0].standard, "paragraph": rb[c][0].paragraph,
+                                    "topic": rb[c][1]} for c in sorted(set(rb) - set(ra))],
+                         "removed": [{"code": c, "standard": ra[c][0].standard, "paragraph": ra[c][0].paragraph}
+                                     for c in sorted(set(ra) - set(rb))],
+                         "changed": req_changed},
+        "peers": {"added": sorted(set(pb) - set(pa)), "removed": sorted(set(pa) - set(pb)), "changed": peer_changed},
+        "parameters": [{"key": k, "before": fa.get(k), "after": fb.get(k)} for k in sorted(set(fa) | set(fb))
+                       if fa.get(k) != fb.get(k)],
+    }

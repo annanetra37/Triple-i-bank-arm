@@ -16,7 +16,7 @@ from . import audit
 from .config import get_settings
 from .db import SessionLocal
 from .models import Engagement, EngagementMember, User
-from .security import MEMBER_SCOPED, PERMISSIONS, REQUIRES_2FA, bank_tenants, decode_token, role_names
+from .security import MEMBER_SCOPED, PERMISSIONS, REQUIRES_2FA, bank_tenants, decode_claims, role_names, session_revoked
 
 log = logging.getLogger("emt")
 bearer = HTTPBearer(auto_error=False)
@@ -58,12 +58,14 @@ def current_user(
     if creds is None:
         raise HTTPException(401, "Not authenticated")
     try:
-        uid = decode_token(creds.credentials)
+        uid, iat = decode_claims(creds.credentials)
     except jwt.PyJWTError:
         raise HTTPException(401, "Invalid or expired token")
     user = db.get(User, uid)
     if user is None or user.archived_at is not None:
         raise HTTPException(401, "User not found")
+    if session_revoked(user, iat):
+        raise HTTPException(401, "Signed out by an administrator")
     ctx = audit.get_context(db)
     ctx.user_id = user.id
     ctx.user_email = user.email

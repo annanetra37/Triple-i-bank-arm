@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from .. import audit
 from ..deps import current_user, engagement_for, get_db
 from ..models import (
+    DECISIONS,
     FINAL_ROLES,
     L1_RESULTS,
     SCORE_FIELDS,
@@ -352,6 +353,34 @@ def update_row(rid: uuid.UUID, body: RowIn, user: User = Depends(current_user), 
     if data.get("event_basis") and data["event_basis"] not in ("forward", "historical_forward"):
         raise HTTPException(422, "Event basis must be forward or historical_forward")
     apply(r, data, set(RowIn.model_fields) - {"row_version"})
+    db.flush()
+    return to_dict(r)
+
+
+class DecisionIn(BaseModel):
+    decision: str | None
+    decision_rationale: str | None = None
+    decision_maker: str | None = None
+    row_version: int | None = None
+
+
+@router.post("/rows/{rid}/decision")
+def decide_row(rid: uuid.UUID, body: DecisionIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Workshop decision for a Medium row (US-13.2): who decided what, when and why."""
+    r = db.get(ScoringRow, rid)
+    if r is None:
+        raise HTTPException(404, "Not found")
+    engagement_for(db, user, r.engagement_id, "edit_inputs")
+    check_version(r, body.row_version)
+    if body.decision is not None:
+        if body.decision not in DECISIONS:
+            raise HTTPException(422, f"Decision must be one of: {', '.join(DECISIONS)}")
+        if not (body.decision_rationale or "").strip() or not (body.decision_maker or "").strip():
+            raise HTTPException(422, "A decision needs the decision maker and a rationale")
+    r.decision = body.decision
+    r.decision_rationale = body.decision_rationale if body.decision else None
+    r.decision_maker = body.decision_maker if body.decision else None
+    r.decided_at = utcnow() if body.decision else None
     db.flush()
     return to_dict(r)
 

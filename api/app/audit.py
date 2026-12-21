@@ -45,6 +45,9 @@ class EngagementLocked(Exception):
         super().__init__("The engagement is Locked. An Admin must unlock it (with a reason) before any change.")
 
 
+WORKSHOP_TAG = "[workshop]"
+
+
 @dataclass
 class AuditContext:
     user_id: uuid.UUID | None = None
@@ -275,6 +278,15 @@ def _before_flush(session: Session, flush_context, instances):  # noqa: C901
     pending = [o for o in session.new if isinstance(o, AuditEvent) and o.seq is None]
     if not pending:
         return
+    # Changes made while the validation workshop is open are tagged as one set (US-13.3).
+    for ev in pending:
+        if ev.engagement_id is None or ev.action in ("workshop_start", "workshop_end"):
+            continue
+        if ev.engagement_id not in engagement_cache:
+            engagement_cache[ev.engagement_id] = session.get(Engagement, ev.engagement_id)
+        eng = engagement_cache[ev.engagement_id]
+        if eng is not None and eng.workshop_mode and not (ev.reason or "").startswith(WORKSHOP_TAG):
+            ev.reason = f"{WORKSHOP_TAG} {ev.reason or ''}".strip()
     if session.get_bind().dialect.name == "postgresql":
         session.execute(text("SELECT pg_advisory_xact_lock(724391)"))
     last = session.execute(

@@ -23,12 +23,14 @@ def test_documents_roundtrip_preview_then_commit_with_one_reason(client, admin):
     eng = demo_engagement(client, admin)
     eid = eng["id"]
     assert {t["key"] for t in client.get(f"/engagements/{eid}/tables", headers=admin).json()} >= {"documents", "rows"}
+    spare = client.post(f"/engagements/{eid}/documents", json={"title": "Spare request"}, headers=admin).json()
     x = client.get(f"/engagements/{eid}/tables/documents.xlsx", headers=admin)
     assert x.status_code == 200 and x.content[:2] == b"PK"
 
     def change(ws):
         ws.cell(2, _col(ws, "Comment")).value = "Bulk edited"
-        ws.cell(3, _col(ws, "Archive")).value = "yes"
+        line = next(r[0].row for r in ws.iter_rows(min_row=2) if r[0].value == spare["code"])
+        ws.cell(line, _col(ws, "Archive")).value = "yes"
         ws.append(["ZZ1", "New request from Excel", "Requested", "High"])
         ws.append(["ZZ2", "Bad status", "Maybe"])
 

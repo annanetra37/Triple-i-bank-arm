@@ -86,7 +86,7 @@ footer code{background:rgba(255,255,255,.1);border-color:transparent;color:#fff}
   <div class="wrap">
     <h1>Deploy on Railway, step by step</h1>
     <p>About 20 minutes. Tick each step as you go; your progress is saved in this browser. The minimum setup is two services and a database.</p>
-    <div class="progress"><div class="bar" aria-hidden="true"><i id="bar"></i></div><span id="ptext">0 of 6 steps done</span></div>
+    <div class="progress"><div class="bar" aria-hidden="true"><i id="bar"></i></div><span id="ptext">0 of 7 steps done</span></div>
   </div>
 </section>
 
@@ -176,6 +176,33 @@ INFO:     Application startup complete.</pre>
           <li>In each service's settings, turn on <b>Wait for CI</b>, so a failing build never deploys.</li>
           <li>Production: set <code>SEED_DEMO=false</code> and add a bucket (versioning on, public access blocked).</li>
         </ol></div>
+      </details>
+
+      <details class="step" data-k="7">
+        <summary><span class="num"><span>7</span></span><span><b>Going live: virus scan, email, monitoring, backups test, staging and production</b><small>Optional add-ons, each switched on by a variable</small></span><label class="chk" onclick="event.stopPropagation()"><input type="checkbox"> Done</label></summary>
+        <div class="body">
+          <h3>Virus scan of uploads</h3>
+          <ol>
+            <li><span class="click">Create</span> → <span class="click">Docker Image</span> → <code>clamav/clamav:stable</code>. Name the service <code>clamav</code>. No public domain.</li>
+            <li>It needs about 3 GB of memory and a few minutes to load on its first start.</li>
+            <li>On <code>api</code> and <code>worker</code>: <div class="val"><code>CLAMAV_HOST=clamav.railway.internal</code><button class="copy" data-copy="CLAMAV_HOST=clamav.railway.internal">Copy</button></div></li>
+          </ol>
+          <p>Every upload then shows <b>clean</b> or <b>infected</b>. Infected files can't be downloaded or cited. Without ClamAV, files show <b>not scanned</b> and still work.</p>
+          <h3>Email (password reset and upload notices)</h3>
+          <p>On <code>api</code>, add your mail provider's SMTP login: <code>SMTP_HOST</code>, <code>SMTP_PORT</code> (587), <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM</code>, and <code>APP_URL</code> = your web address (used for links in emails). Without <code>SMTP_HOST</code>, "Forgot password" tells people to ask an Admin.</p>
+          <h3>Error monitoring (Sentry)</h3>
+          <p>Create a Python project in Sentry, copy its DSN, and add <code>SENTRY_DSN</code> on <code>api</code>, <code>worker</code> and <code>nightly</code>. Errors are reported with the service name and environment. No personal data is sent: no request bodies, cookies, user details, tokens or reasons.</p>
+          <h3>Two-factor sign-in</h3>
+          <p>Admin and Lead reviewer accounts must set up an authenticator app at their next sign-in. This is on by default. For a test environment only, <code>ENFORCE_2FA=false</code> on <code>api</code> switches it off.</p>
+          <h3>Test that backups can be restored</h3>
+          <p>On <code>nightly</code> add <code>RESTORE_CHECK=true</code>. Each night it restores the fresh backup into a scratch database, compares it with the live one and logs <code>Restore check OK</code>. If they differ, the run turns red in Railway.</p>
+          <h3>Staging and production</h3>
+          <ol>
+            <li>Keep the current environment as <b>staging</b> (with <code>SEED_DEMO=true</code>): every merge to <code>main</code> deploys here first.</li>
+            <li><span class="click">Project Settings</span> → <span class="click">Environments</span> → <span class="click">New environment</span> → <b>Duplicate</b> staging, and name it <code>production</code>.</li>
+            <li>In production set <code>SEED_DEMO=false</code>, <code>ENVIRONMENT=production</code>, its own <code>ADMIN_EMAIL</code>/<code>ADMIN_PASSWORD</code>, its own bucket, and <code>RESTORE_CHECK=true</code>. It gets its own empty database.</li>
+          </ol>
+        </div>
       </details>
 
     </div>

@@ -156,19 +156,41 @@ def build_workbook(eng: Engagement, tenant: Tenant, run: Run, export_id: uuid.UU
     return buf.getvalue()
 
 
-def create_export(db, eng: Engagement, run: Run, recipient: str | None, checks: list, user_email: str | None) -> Export:
+EXPORT_KINDS = {
+    "client_workbook": ("Materiality", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    "word_report": ("Report_draft", "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    "slide_pack": ("Slides", "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+}
+
+
+def create_export(db, eng: Engagement, run: Run, recipient: str | None, checks: list, user_email: str | None,
+                  kind: str = "client_workbook") -> Export:
     tenant = db.get(Tenant, eng.tenant_id)
     eng.export_counter = (eng.export_counter or 0) + 1
     version_no = eng.export_counter
     export_id = uuid.uuid4()
-    data = build_workbook(eng, tenant, run, export_id, version_no, checks, user_email)
+    label, ext, mime = EXPORT_KINDS[kind]
+    if kind == "client_workbook":
+        data = build_workbook(eng, tenant, run, export_id, version_no, checks, user_email)
+        from .snapshot import workbook_ratings  # Q08: read the file back before it leaves the toolkit
+
+        want = {r["code"]: r["rating"] for r in (run.results or {}).get("rows", [])}
+        if workbook_ratings(data) != want:
+            raise RuntimeError("Q08: the client workbook ratings do not match the run; export stopped")
+    elif kind == "word_report":
+        from .reports import build_word
+
+        data = build_word(db, eng, run, export_id, version_no)
+    else:
+        from .reports import build_slides
+
+        data = build_slides(db, eng, run, export_id, version_no)
     sha = hashlib.sha256(data).hexdigest()
-    filename = f"{tenant.code}_Materiality_v{version_no}.xlsx"
+    filename = f"{tenant.code}_{label}_v{version_no}.{ext}"
     key = f"tenants/{eng.tenant_id}/{eng.id}/exports/{export_id}/{filename}"
-    storage.put(db, key, data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    storage.put(db, key, data, mime)
     exp = Export(id=export_id, tenant_id=eng.tenant_id, engagement_id=eng.id, run_id=run.id, version_no=version_no,
-                 filename=filename, sha256=sha, size=len(data), recipient=recipient, checks_result=checks,
+                 kind=kind, filename=filename, sha256=sha, size=len(data), recipient=recipient, checks_result=checks,
                  storage_key=key)
     db.add(exp)
     return exp
-

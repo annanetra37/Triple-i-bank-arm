@@ -30,7 +30,7 @@ export default function Library() {
       </div>
       {v && <p className="small muted">Status <Badge v={v.status} cls="x" /> · published {fmt.d(v.published_at)} · {v.change_notes}</p>}
       {d.data?.parameter_problems?.length > 0 && <div className="alert err">{d.data.parameter_problems.join("; ")} (Q02)</div>}
-      <Tabs value={tab} onChange={setTab} tabs={[["topics", `Topics (${d.data?.topics.length ?? 0})`], ["params", "Method parameters"], ["requests", "Standard request list"], ["peers", "Peers"], ["reqs", "Requirements"]]} />
+      <Tabs value={tab} onChange={setTab} tabs={[["topics", `Topics (${d.data?.topics.length ?? 0})`], ["params", "Method parameters"], ["requests", "Standard request list"], ["peers", "Peers"], ["reqs", "Requirements"], ["diff", "Compare versions"]]} />
       {tab === "topics" && d.data && (
         <div className="tablewrap"><table><thead><tr><th>Code</th><th>Name</th><th>Theme</th><th>Preset role</th><th>IFRS S2</th><th className="num">Disclosures</th></tr></thead>
           <tbody>{d.data.topics.map((t: any) => <tr key={t.id}><td>{t.code}</td><td>{t.name}</td><td>{t.theme}</td><td>{t.preset_role || "–"}</td><td>{t.s2_relevant ? "✓" : ""}</td><td className="num">{t.disclosure_count}</td></tr>)}</tbody></table></div>
@@ -44,6 +44,7 @@ export default function Library() {
         <table><thead><tr><th>Peer</th><th>Country</th><th>Report year</th><th>Report</th><th className="num">Topics scored</th></tr></thead>
           <tbody>{d.data.peers.map((p: any) => <tr key={p.id}><td>{p.name}</td><td>{p.country}</td><td>{p.report_year}</td><td className="small">{p.report_title}</td><td className="num">{d.data.peer_scores.filter((s: any) => s.peer_id === p.id).length}</td></tr>)}</tbody></table>
       )}
+      {tab === "diff" && vid && <LibDiff vid={vid} versions={versions.data || []} />}
       {tab === "reqs" && vid && <Reqs vid={vid} counts={d.data?.requirement_counts_by_standard || {}} />}
       {newDraft && <NewDraft from={vid} onClose={() => setNewDraft(false)} onDone={(id: string) => { setNewDraft(false); inv(); setVid(id); }} />}
       {publish && <PublishModal vid={vid} onClose={() => setPublish(false)} onDone={() => { setPublish(false); inv(); }} />}
@@ -103,4 +104,45 @@ function PublishModal({ vid, onClose, onDone }: any) {
     <p className="small muted">Published versions are read-only. Change notes are required and shown to every bank pinned to this version.</p>
     <div className="field"><label>Change notes</label><textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
     <button className="primary" disabled={!notes.trim()} onClick={() => m.mutate()}>Publish</button></Modal>;
+}
+
+const sh = (v: any) => (v === null || v === undefined || v === "" ? "–" : typeof v === "object" ? JSON.stringify(v) : String(v));
+
+/** US-3.11: what changed between two library versions, to tell banks (e.g. new IFRS S2 amendments). */
+function LibDiff({ vid, versions }: { vid: string; versions: any[] }) {
+  const others = versions.filter((v) => v.id !== vid);
+  const [base, setBase] = useState("");
+  const b = base || others[0]?.id || "";
+  const q = useQuery({ queryKey: ["libdiff", b, vid], queryFn: () => api<any>(`/library/versions/${b}/diff/${vid}`), enabled: !!b });
+  if (!others.length) return <p className="muted">Only one library version exists, so there is nothing to compare yet.</p>;
+  const d = q.data;
+  const count = d ? d.topics.added.length + d.topics.removed.length + d.topics.changed.length + d.requirements.added.length
+    + d.requirements.removed.length + d.requirements.changed.length + d.peers.added.length + d.peers.removed.length
+    + d.peers.changed.length + d.parameters.length : 0;
+  return (
+    <div className="card">
+      <div className="row"><span>Changes in the selected version compared with</span>
+        <select value={b} onChange={(e) => setBase(e.target.value)} style={{ width: 240 }}>{others.map((v) => <option key={v.id} value={v.id}>{v.code} ({v.status})</option>)}</select></div>
+      <ErrorBox error={q.error} />
+      {d && (count === 0 ? <p className="muted">No differences.</p> : (
+        <>
+          <p className="small muted">{count} change(s) from {d.a.code} to {d.b.code}.{d.b.change_notes ? ` Change notes: ${d.b.change_notes}` : ""}</p>
+          {(d.topics.added.length + d.topics.removed.length + d.topics.changed.length) > 0 && <><h3>Topics</h3><ul className="small">
+            {d.topics.added.map((t: any) => <li key={"a" + t.code}><span className="badge b-done">added</span> {t.code} {t.name}</li>)}
+            {d.topics.removed.map((t: any) => <li key={"r" + t.code}><span className="badge b-error">removed</span> {t.code} {t.name}</li>)}
+            {d.topics.changed.map((t: any) => <li key={"c" + t.code}><b>{t.code}</b>: {t.changes.map((c: any) => `${c.field} ${sh(c.before)} → ${sh(c.after)}`).join("; ")}</li>)}</ul></>}
+          {(d.requirements.added.length + d.requirements.removed.length + d.requirements.changed.length) > 0 && <><h3>Requirements</h3><ul className="small">
+            {d.requirements.added.map((r: any) => <li key={"a" + r.code}><span className="badge b-done">added</span> {r.code} · {r.standard} {r.paragraph}{r.topic ? ` (topic ${r.topic})` : ""}</li>)}
+            {d.requirements.removed.map((r: any) => <li key={"r" + r.code}><span className="badge b-error">removed</span> {r.code} · {r.standard} {r.paragraph}</li>)}
+            {d.requirements.changed.map((r: any) => <li key={"c" + r.code}><b>{r.code}</b>: {r.changes.map((c: any) => `${c.field} changed`).join("; ")}</li>)}</ul></>}
+          {(d.peers.added.length + d.peers.removed.length + d.peers.changed.length) > 0 && <><h3>Peers</h3><ul className="small">
+            {d.peers.added.map((p: string) => <li key={"a" + p}><span className="badge b-done">added</span> {p}</li>)}
+            {d.peers.removed.map((p: string) => <li key={"r" + p}><span className="badge b-error">removed</span> {p}</li>)}
+            {d.peers.changed.map((p: any) => <li key={"c" + p.name}><b>{p.name}</b>: {p.scores.map((x: any) => `${x.topic} ${sh(x.before)} → ${sh(x.after)}`).join("; ")}{p.report_year[0] !== p.report_year[1] ? ` · report year ${p.report_year[0]} → ${p.report_year[1]}` : ""}</li>)}</ul></>}
+          {d.parameters.length > 0 && <><h3>Method parameters</h3><table><thead><tr><th>Parameter</th><th>Before</th><th>After</th></tr></thead>
+            <tbody>{d.parameters.map((p: any) => <tr key={p.key}><td><code>{p.key}</code></td><td>{sh(p.before)}</td><td>{sh(p.after)}</td></tr>)}</tbody></table></>}
+        </>
+      ))}
+    </div>
+  );
 }
