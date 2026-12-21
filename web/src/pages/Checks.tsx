@@ -47,11 +47,11 @@ export default function Checks() {
       </table>
       <details style={{ marginTop: 18 }}><summary className="muted">What each check means</summary>
         <ul className="small">
-          <li>Q01 digits typed next to score words in narrative text (use placeholders)</li><li>Q02 weight sets don't sum to 100%</li>
+          <li>Q01 digits typed next to score words in narrative text (use placeholders); unknown placeholders are a warning</li><li>Q02 weight sets don't sum to 100%</li>
           <li>Q03 topic journey totals don't equal the universe</li><li>Q04 lead topic in no candidate, or a candidate with no lead</li>
-          <li>Q05 opportunity row without source topic</li><li>Q06 signal above 0 without citation</li><li>Q07 critical rule without reason</li>
+          <li>Q05 opportunity row without source topic</li><li>Q06 signal above 0 without citation</li><li>Q07 critical rule without reason</li><li>Q08 a client workbook shows a rating that differs from its run</li>
           <li>Q09 loan book not reconciled without explanation</li><li>Q10 unclassified NACE share above 5%</li><li>Q11 citation to an archived document</li>
-          <li>Q12 funding source allocated to more than one opportunity row</li><li>Q13 provisional row without open item or reason</li><li>Q17 latest run older than the latest input change</li>
+          <li>Q12 funding source allocated to more than one opportunity row</li><li>Q13 provisional row without open item or reason</li><li>Q14 a link points to a topic or request not in this engagement</li><li>Q15 Medium row without a workshop decision (an error once Validated)</li><li>Q16 a step was reopened after approval and not approved again</li><li>Q17 latest run older than the latest input change</li>
         </ul></details>
       {acc && <Modal title={`Accept warning ${acc.code}`} onClose={() => setAcc(null)}>
         <p>{acc.message}</p><ErrorBox error={accept.error} />

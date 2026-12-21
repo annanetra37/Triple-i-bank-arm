@@ -470,18 +470,22 @@ $("rules").innerHTML = RULES.map(([t, d]) => `<div class="card"><b style="font-s
 
 /* ---------------- Checks ---------------- */
 const Q = [
-  ["Q01","e","Digits typed next to score words in narrative text","Replace typed numbers with placeholders: {row.score}, {row.rating}, {row.magnitude}, {pct_pbt}."],
+  ["Q01","e","Digits typed next to score words in narrative text (an unknown placeholder is a warning)","Replace typed numbers with placeholders: {row.score}, {row.rating}, {row.magnitude}, {pct_pbt}. Click 'Preview with numbers' to check them."],
   ["Q02","e","A weight set does not sum to 100%","Library admin: fix the parameters in a new draft version and publish it."],
   ["Q03","e","Topic journey totals differ from the universe","Make sure every topic has a Layer 1 result; contact support if it persists."],
   ["Q04","e","A lead topic is in no candidate, or a candidate has no lead","Grouping: assign each lead topic to one candidate; give every candidate a lead."],
   ["Q05","e","An opportunity row has no source topic","Scoring → the opportunity row → Source topic."],
   ["Q06","e","A signal above 0 has no citation","Layers 1–3 → Layer 2: cite a document for that signal, or set it to 0."],
   ["Q07","e","Critical-topic rule applied without a reason","Write the reason on the topic's Layer 2 tab."],
+  ["Q08","e","A client workbook shows a rating that differs from its run","The toolkit reads every export back. Export again from the run; if it repeats, contact support."],
   ["Q09","w","Loan book does not reconcile to the financial statements","Loan book: explain the difference (blocks step 2 approval)."],
   ["Q10","w","Unclassified NACE share above 5%","Ask the bank for missing NACE codes and upload a new dataset version."],
   ["Q11","e","A citation points to an archived document","Re-cite the current document, or restore it."],
   ["Q12","e","A funding source is allocated to more than one opportunity row","Keep each funding source on one opportunity row only."],
   ["Q13","w","A provisional row has no open item or reason","Add the provisional reason or link the open request."],
+  ["Q14","e","A link points to a topic or request that is not in this engagement","Information requests or Scoring: fix or remove the linked code."],
+  ["Q15","w","A Medium row has no workshop decision (an error once Validated)","Runs and results → Workshop decisions: record the decision, who made it and why."],
+  ["Q16","w","A step was reopened after approval and not approved again","Review the step's changes and approve it again."],
   ["Q17","w","The latest run is older than the latest input change","Run the engine again."],
 ];
 $("qrows").innerHTML = Q.map(([c, s, m, f]) => `<tr><td><b>${c}</b></td><td><span class="sev ${s}">${s === "e" ? "Error" : "Warning"}</span></td><td>${m}</td><td>${f}</td></tr>`).join("");

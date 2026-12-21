@@ -60,7 +60,7 @@ export default function Results() {
             ))}
             <div className="kpi"><div className="v">{res.rows.filter((r: any) => r.provisional).length}</div><div className="l">Provisional rows <Info term="provisional" /></div></div>
           </div>
-          <Tabs value={tab} onChange={setTab} tabs={[["matrix", "Materiality matrix"], ["list", "Final list"], ["funnel", "Funnel"], ["journey", "Topic journey"], ["l3", "Layer 3 in numbers"], ["checks", `Checks at run (${run.data.checks?.length || 0})`]]} />
+          <Tabs value={tab} onChange={setTab} tabs={[["matrix", "Materiality matrix"], ["list", "Final list"], ["funnel", "Funnel"], ["journey", "Topic journey"], ["l3", "Layer 3 in numbers"], ["decisions", `Workshop decisions (${res.rows.filter((r: any) => r.rating === "Medium").length})`], ["checks", `Checks at run (${run.data.checks?.length || 0})`]]} />
           {tab === "matrix" && <Matrix rows={res.rows} onPick={setLineage} />}
           {tab === "list" && (
             <div className="tablewrap"><table>
@@ -87,6 +87,7 @@ export default function Results() {
             <table><thead><tr><th>Outcome</th><th className="num">Topics</th></tr></thead>
               <tbody>{Object.entries(res.layer3_in_numbers).map(([k, v]: any) => <tr key={k}><td>{k}</td><td className="num">{v}</td></tr>)}</tbody></table>
           )}
+          {tab === "decisions" && <Decisions eid={eid} medium={res.rows.filter((r: any) => r.rating === "Medium")} />}
           {tab === "checks" && (
             <table><thead><tr><th>Code</th><th>Severity</th><th>Message</th></tr></thead>
               <tbody>{(run.data.checks || []).map((c: any, i: number) => <tr key={i}><td>{c.code}</td><td><Badge v={c.severity} /></td><td>{c.message}</td></tr>)}</tbody></table>
@@ -195,5 +196,50 @@ function CountLineage({ runId, rating, onClose, onPick }: any) {
       <table><thead><tr><th>Row</th><th className="num">Score</th></tr></thead>
         <tbody>{(q.data?.rows || []).map((r: any) => <tr key={r.row_id} className="click" onClick={() => onPick(r.row_id)}><td>{r.code}</td><td className="num">{fmt.num(r.score)}</td></tr>)}</tbody></table>
     </Drawer>
+  );
+}
+
+const DECISIONS = ["Report", "Do not report", "Describe under risk management"];
+
+/** US-13.2: a decision per Medium row, with decision maker, date and rationale. Needed before Validated (Q15). */
+function Decisions({ eid, medium }: { eid: string; medium: any[] }) {
+  const qc = useQueryClient();
+  const rows = useQuery({ queryKey: ["rows", eid], queryFn: () => api<any>(`/engagements/${eid}/rows`) });
+  const [edit, setEdit] = useState<any>(null);
+  const save = useMutation({
+    mutationFn: (b: any) => api(`/rows/${b.id}/decision`, { body: b }),
+    onSuccess: () => { setEdit(null); qc.invalidateQueries({ queryKey: ["rows", eid] }); },
+  });
+  const live: Record<string, any> = Object.fromEntries((rows.data?.rows || []).map((r: any) => [r.id, r]));
+  const open = medium.filter((m) => !live[m.row_id]?.decision).length;
+  return (
+    <>
+      <p className="muted">Medium rows are borderline. In the validation workshop, record what the bank decided for each one. The engagement cannot move to Validated until every Medium row has a decision (check Q15).{" "}
+        <b>{open === 0 ? "All decided." : `${open} still open.`}</b></p>
+      <ErrorBox error={save.error} />
+      <div className="tablewrap"><table>
+        <thead><tr><th>Row</th><th>Topic</th><th className="num">Score</th><th>Distance to High</th><th>Decision</th><th>Decided by</th><th>Rationale</th><th></th></tr></thead>
+        <tbody>{medium.map((m) => {
+          const r = live[m.row_id] || {};
+          const e = edit?.id === m.row_id ? edit : null;
+          return (
+            <tr key={m.row_id}>
+              <td><b>{m.code}</b></td><td>{m.name}</td><td className="num">{fmt.num(m.score)}</td><td className="small">{m.distance_to_high.join("; ") || "–"}</td>
+              {e ? (<>
+                <td><select value={e.decision || ""} onChange={(x) => setEdit({ ...e, decision: x.target.value })}><option value="">Choose…</option>{DECISIONS.map((d) => <option key={d}>{d}</option>)}</select></td>
+                <td><input placeholder="e.g. CRO" value={e.decision_maker || ""} onChange={(x) => setEdit({ ...e, decision_maker: x.target.value })} /></td>
+                <td><input placeholder="Why" value={e.decision_rationale || ""} onChange={(x) => setEdit({ ...e, decision_rationale: x.target.value })} /></td>
+                <td><button className="primary" disabled={!e.decision || !e.decision_maker || !e.decision_rationale} onClick={() => save.mutate(e)}>Save</button></td>
+              </>) : (<>
+                <td>{r.decision ? <Badge v={r.decision} /> : <span className="badge b-warning">open</span>}</td>
+                <td className="small">{r.decision_maker || "–"}{r.decided_at && <div className="muted">{fmt.d(r.decided_at)}</div>}</td>
+                <td className="small">{r.decision_rationale || "–"}</td>
+                <td><button className="link" onClick={() => setEdit({ id: m.row_id, decision: r.decision, decision_maker: r.decision_maker, decision_rationale: r.decision_rationale, row_version: r.row_version })}>{r.decision ? "Change" : "Decide"}</button></td>
+              </>)}
+            </tr>
+          );
+        })}</tbody>
+      </table></div>
+    </>
   );
 }

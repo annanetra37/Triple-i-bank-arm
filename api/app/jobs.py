@@ -162,6 +162,11 @@ def create_export(db, eng: Engagement, run: Run, recipient: str | None, checks: 
     version_no = eng.export_counter
     export_id = uuid.uuid4()
     data = build_workbook(eng, tenant, run, export_id, version_no, checks, user_email)
+    from .snapshot import workbook_ratings  # Q08: read the file back before it leaves the toolkit
+
+    want = {r["code"]: r["rating"] for r in (run.results or {}).get("rows", [])}
+    if workbook_ratings(data) != want:
+        raise RuntimeError("Q08: the client workbook ratings do not match the run; export stopped")
     sha = hashlib.sha256(data).hexdigest()
     filename = f"{tenant.code}_Materiality_v{version_no}.xlsx"
     key = f"tenants/{eng.tenant_id}/{eng.id}/exports/{export_id}/{filename}"

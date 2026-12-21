@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+
 from emt_engine import run_checks
 from emt_engine.run import run_engine
 from sqlalchemy import func, select
@@ -10,12 +12,15 @@ from sqlalchemy.orm import Session
 from .models import (
     SCORE_FIELDS,
     AcceptedWarning,
+    AuditEvent,
     Candidate,
     Citation,
     Document,
     DocumentVersion,
     Engagement,
     EngagementPeer,
+    EngagementStep,
+    Export,
     LibraryVersion,
     LoanDataset,
     Peer,
@@ -166,10 +171,94 @@ def api_checks(db: Session, eng: Engagement) -> list[dict]:
     return issues
 
 
+def workflow_checks(db: Session, eng: Engagement, results: dict) -> list[dict]:
+    """Q08 (outputs match their run), Q14 (links to topics/requests that exist), Q15 (Medium rows decided),
+    Q16 (a step reopened after approval and not approved again)."""
+    issues: list[dict] = []
+    # Q15: every Medium row needs a workshop decision once the engagement is Validated (US-13.2).
+    rows = {str(r.id): r for r in db.execute(select(ScoringRow).where(
+        ScoringRow.engagement_id == eng.id, ScoringRow.archived_at.is_(None))).scalars()}
+    undecided = [r for r in results.get("rows", []) if r.get("rating") == "Medium"
+                 and r["row_id"] in rows and not rows[r["row_id"]].decision]
+    sev = "error" if eng.status in ("Validated", "Locked") else "warning"
+    for r in undecided:
+        issues.append({"code": "Q15", "severity": sev,
+                       "message": f"Medium row {r['code']} has no workshop decision"
+                       + ("" if sev == "error" else " (needed before the engagement can be Validated)"),
+                       "object_type": "scoring_row", "object_id": r["row_id"], "object_code": r["code"]})
+    # Q14: links that point to topics or requests that are not in this engagement.
+    topic_codes = {c.upper() for c in db.execute(select(TopicAssessment.code).where(
+        TopicAssessment.engagement_id == eng.id, TopicAssessment.archived_at.is_(None))).scalars()}
+    cand_codes = {c.upper() for c in db.execute(select(Candidate.code).where(
+        Candidate.engagement_id == eng.id, Candidate.archived_at.is_(None))).scalars()}
+    docs = db.execute(select(Document).where(Document.engagement_id == eng.id, Document.archived_at.is_(None))).scalars().all()
+    doc_codes = {d.code.upper() for d in docs} | {(d.request_code or "").upper() for d in docs if d.request_code}
+    for d in docs:
+        bad = [c for c in (d.linked_topic_codes or []) if str(c).upper() not in topic_codes | cand_codes]
+        if bad:
+            issues.append({"code": "Q14", "severity": "error",
+                           "message": f"Request {d.code} links to topics not in this engagement: {', '.join(bad)}",
+                           "object_type": "documents", "object_id": str(d.id), "object_code": d.code})
+    for r in rows.values():
+        bad = [c for c in (r.linked_request_codes or []) if str(c).upper() not in doc_codes]
+        if bad:
+            issues.append({"code": "Q14", "severity": "error",
+                           "message": f"Row {r.code} links to requests that do not exist: {', '.join(bad)}",
+                           "object_type": "scoring_row", "object_id": str(r.id), "object_code": r.code})
+    # Q16: a step was approved, then reopened, and is not approved again.
+    reopened = db.execute(select(AuditEvent.object_id, func.max(AuditEvent.ts)).where(
+        AuditEvent.engagement_id == eng.id, AuditEvent.action == "reopen").group_by(AuditEvent.object_id)).all()
+    if reopened:
+        steps = {str(s.id): s for s in db.execute(select(EngagementStep).where(
+            EngagementStep.engagement_id == eng.id)).scalars()}
+        for sid, ts in reopened:
+            st = steps.get(sid)
+            if st is not None and st.status != "Approved":
+                issues.append({"code": "Q16", "severity": "warning",
+                               "message": f"Step {st.step_no} was reopened on {ts:%Y-%m-%d} after approval and has not "
+                                          "been approved again",
+                               "object_type": "engagement_steps", "object_id": sid, "object_code": str(st.step_no)})
+    # Q08: the latest client workbook must show the same ratings as its run.
+    exp = db.execute(select(Export).where(Export.engagement_id == eng.id).order_by(Export.version_no.desc())
+                     .limit(1)).scalar_one_or_none()
+    if exp is not None:
+        problem = export_mismatch(db, exp)
+        if problem:
+            issues.append({"code": "Q08", "severity": "error", "message": f"Export v{exp.version_no}: {problem}",
+                           "object_type": "exports", "object_id": str(exp.id), "object_code": exp.filename})
+    return issues
+
+
+def workbook_ratings(data: bytes) -> dict[str, str]:
+    from openpyxl import load_workbook
+
+    ws = load_workbook(io.BytesIO(data), read_only=True, data_only=True)["Final list"]
+    rows = list(ws.iter_rows(values_only=True))
+    head = list(rows[0])
+    ci, ri = head.index("Row"), head.index("Rating")
+    return {str(r[ci]): r[ri] for r in rows[1:] if r and r[ci]}
+
+
+def export_mismatch(db: Session, exp: Export, data: bytes | None = None) -> str | None:
+    """Re-read an exported workbook and compare every rating with its run (Q08)."""
+    from . import storage
+
+    run = db.get(Run, exp.run_id)
+    want = {r["code"]: r["rating"] for r in (run.results or {}).get("rows", [])}
+    try:
+        got = workbook_ratings(data if data is not None else storage.get(db, exp.storage_key))
+    except Exception as e:  # missing or unreadable file is itself a finding
+        return f"the file could not be read back ({type(e).__name__})"
+    diff = sorted(k for k in set(want) | set(got) if want.get(k) != got.get(k))
+    if diff:
+        return f"ratings differ from run #{run.run_no} for {', '.join(diff[:5])}"
+    return None
+
+
 def all_checks(db: Session, eng: Engagement) -> list[dict]:
     snap = build_snapshot(db, eng)
     results = run_engine(snap)
-    issues = run_checks(snap, results) + api_checks(db, eng)
+    issues = run_checks(snap, results) + api_checks(db, eng) + workflow_checks(db, eng, results)
     accepted = {
         (a.code, a.object_id): a.reason
         for a in db.execute(

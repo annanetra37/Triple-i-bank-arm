@@ -197,6 +197,15 @@ def set_status(eid: uuid.UUID, body: StatusIn, user: User = Depends(current_user
         raise HTTPException(403, "Only a lead reviewer changes the engagement status")
     if ENGAGEMENT_STATUSES.index(body.status) < ENGAGEMENT_STATUSES.index(eng.status) and not (ctx.reason or "").strip():
         raise HTTPException(422, {"reason_required": ["status"], "message": "Moving status backwards needs a reason"})
+    if body.status == "Validated" and eng.status != "Validated":
+        from emt_engine import run_engine
+
+        from ..snapshot import build_snapshot, workflow_checks
+
+        q15 = [i for i in workflow_checks(db, eng, run_engine(build_snapshot(db, eng))) if i["code"] == "Q15"]
+        if q15:
+            raise HTTPException(422, f"{len(q15)} Medium rows still need a workshop decision (Q15): "
+                                     + ", ".join(i["object_code"] for i in q15[:8]))
     eng.status = body.status
     db.flush()
     return to_dict(eng)
