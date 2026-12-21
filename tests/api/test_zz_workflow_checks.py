@@ -77,3 +77,28 @@ def test_q08_tampered_export_is_flagged(client, admin):
         db.commit()
     q = codes(client, admin, eid, "Q08")
     assert q and q[0]["severity"] == "error"
+
+
+def test_workshop_mode_tags_changes_and_pack_downloads(client, admin):
+    import io
+
+    from openpyxl import load_workbook
+
+    eid = demo_engagement(client, admin)["id"]
+    r = client.post(f"/engagements/{eid}/workshop", json={"on": True}, headers=admin)
+    assert r.status_code == 200 and r.json()["workshop_mode"] is True
+    d = client.get(f"/engagements/{eid}/documents", headers=admin).json()[0]
+    client.patch(f"/documents/{d['id']}", json={"comment": "Discussed in the workshop"}, headers=admin)
+    ev = client.get("/audit", params={"object_id": d["id"]}, headers=admin).json()
+    assert ev[0]["field"] == "comment" and ev[0]["reason"].startswith("[workshop]")
+    end = client.post(f"/engagements/{eid}/workshop", json={"on": False}, headers=admin).json()
+    assert end["workshop_mode"] is False and "Run the engine" in end["message"]
+    client.patch(f"/documents/{d['id']}", json={"comment": "After the workshop"}, headers=admin)
+    ev = client.get("/audit", params={"object_id": d["id"]}, headers=admin).json()
+    assert not (ev[0]["reason"] or "").startswith("[workshop]")
+    run = client.post(f"/engagements/{eid}/runs", headers=admin).json()
+    x = client.get(f"/runs/{run['id']}/workshop-pack.xlsx", headers=admin)
+    assert x.status_code == 200
+    wb = load_workbook(io.BytesIO(x.content))
+    assert {"Final list", "Matrix", "Borderline rows", "Open evidence", "Decision sheet"} <= set(wb.sheetnames)
+    assert wb["Decision sheet"].max_row - 1 == (run["ratings"] or {}).get("Medium", 0)

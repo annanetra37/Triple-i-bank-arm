@@ -267,6 +267,7 @@ class Engagement(Common, Base):
     profile: Mapped[dict] = mapped_column(JSONType, default=dict)
     horizons: Mapped[dict] = mapped_column(JSONType, default=dict)
     export_counter: Mapped[int] = mapped_column(Integer, default=0)
+    workshop_mode: Mapped[bool] = mapped_column(Boolean, default=False)
     last_input_change_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     @property

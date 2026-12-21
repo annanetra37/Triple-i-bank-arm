@@ -28,6 +28,7 @@ from .routers import (
     runs,
     tables,
     valuechain,
+    workshop,
 )
 
 
@@ -106,5 +107,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth, admin, library, engagements, documents, portfolio, assessment, runs, audit_log, valuechain, funding, tables):
+for r in (auth, admin, library, engagements, documents, portfolio, assessment, runs, audit_log, valuechain, funding, tables, workshop):
     app.include_router(r.router)

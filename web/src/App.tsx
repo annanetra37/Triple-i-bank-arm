@@ -102,6 +102,7 @@ function Shell() {
       </nav>
       <main className="main" id="main">
         {me.needs_2fa_setup && loc.pathname !== "/account" && <div className="alert warn">Your role requires two-factor authentication. <NavLink to="/account">Set it up now</NavLink>.</div>}
+        {eid && eng.data?.engagement?.workshop_mode && <div className="alert warn"><b>Workshop in progress.</b> Every change is tagged [workshop] in the history. When the workshop ends, end it on the <NavLink to={`/e/${eid}/results`}>Runs and results</NavLink> page and run the engine again.</div>}
         {eid && eng.data && <JourneyBar eid={eid} statuses={statuses} current={pageSteps} bankOnly={bankOnly} />}
         {eid && pageSteps.length > 0 && <StepGuide key={pageSteps[0]} stepNos={pageSteps} statuses={statuses} />}
         <Outlet />

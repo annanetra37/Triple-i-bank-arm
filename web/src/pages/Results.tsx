@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, fmt } from "../api";
+import { api, download, fmt } from "../api";
 import { useAuth } from "../auth";
 import { useEngagement } from "../hooks";
 import { Badge, Drawer, ErrorBox, Tabs, Info } from "../components/ui";
 
 export default function Results() {
-  const { eid } = useEngagement();
+  const { eid, q: eng } = useEngagement();
   const { has } = useAuth();
   const qc = useQueryClient();
   const runs = useQuery({ queryKey: ["runs", eid], queryFn: () => api<any[]>(`/engagements/${eid}/runs`), refetchInterval: (q) => (q.state.data?.some((r: any) => r.status === "queued") ? 1500 : false) });
@@ -17,6 +17,10 @@ export default function Results() {
   const run = useQuery({ queryKey: ["run", runId], queryFn: () => api(`/runs/${runId}`), enabled: !!runId && runs.data?.find((r) => r.id === runId)?.status === "done" });
   const start = useMutation({ mutationFn: () => api(`/engagements/${eid}/runs`, { method: "POST" }), onSuccess: (r: any) => { setRunId(r.id); qc.invalidateQueries({ queryKey: ["runs", eid] }); qc.invalidateQueries({ queryKey: ["dashboard", eid] }); } });
   const release = useMutation({ mutationFn: () => api(`/runs/${runId}/release`, { method: "POST" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["runs", eid] }) });
+  const workshop = useMutation({
+    mutationFn: (on: boolean) => api<any>(`/engagements/${eid}/workshop`, { body: { on } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["engagement", eid] }),
+  });
   const repro = useMutation({ mutationFn: () => api(`/runs/${runId}/reproduce`, { method: "POST" }) });
   const [tab, setTab] = useState("matrix");
   const [lineage, setLineage] = useState<string | null>(null);
@@ -44,6 +48,9 @@ export default function Results() {
           {summary.errors} errors, {summary.warnings} warnings · {summary.released_at ? `released ${fmt.dt(summary.released_at)}` : "not released to the bank"}
           <div className="row" style={{ marginTop: 6 }}>
             <button onClick={() => repro.mutate()}>Re-run snapshot (reproduce)</button>
+            {has("consultant", "lead_reviewer") && summary.status === "done" && <button onClick={() => download(`/runs/${runId}/workshop-pack.xlsx`, "workshop-pack.xlsx")}>Download workshop pack</button>}
+            {has("lead_reviewer") && <button onClick={() => workshop.mutate(!eng.data?.engagement?.workshop_mode)}>{eng.data?.engagement?.workshop_mode ? "End the workshop" : "Start the workshop"}</button>}
+            {workshop.data?.message && <span className="small">{workshop.data.message}</span>}
             {has("lead_reviewer") && !summary.released_at && summary.status === "done" && <button onClick={() => release.mutate()}>Release this run to the bank</button>}
             {repro.data && <span className={`badge ${repro.data.identical ? "b-done" : "b-error"}`}>{repro.data.identical ? "Identical results reproduced" : "Results differ!"}</span>}
           </div>
