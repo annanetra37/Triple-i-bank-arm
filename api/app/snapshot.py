@@ -219,7 +219,8 @@ def workflow_checks(db: Session, eng: Engagement, results: dict) -> list[dict]:
                                           "been approved again",
                                "object_type": "engagement_steps", "object_id": sid, "object_code": str(st.step_no)})
     # Q08: the latest client workbook must show the same ratings as its run.
-    exp = db.execute(select(Export).where(Export.engagement_id == eng.id).order_by(Export.version_no.desc())
+    exp = db.execute(select(Export).where(Export.engagement_id == eng.id, Export.kind == "client_workbook")
+                     .order_by(Export.version_no.desc())
                      .limit(1)).scalar_one_or_none()
     if exp is not None:
         problem = export_mismatch(db, exp)

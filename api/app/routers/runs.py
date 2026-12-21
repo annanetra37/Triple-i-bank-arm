@@ -262,6 +262,7 @@ def accept_warning(eid: uuid.UUID, body: AcceptIn, user: User = Depends(current_
 class ExportIn(BaseModel):
     run_id: uuid.UUID
     recipient: str | None = None
+    kind: str = "client_workbook"
 
 
 @router.post("/engagements/{eid}/exports")
@@ -274,9 +275,11 @@ def create_export(eid: uuid.UUID, body: ExportIn, user: User = Depends(current_u
     errs = blocking(issues)
     if errs:
         raise HTTPException(422, {"message": f"Export blocked: {len(errs)} quality-check errors", "errors": errs})
-    exp = jobs.create_export(db, eng, run, body.recipient, issues, user.email)
+    if body.kind not in jobs.EXPORT_KINDS:
+        raise HTTPException(422, "Kind must be client_workbook, word_report or slide_pack")
+    exp = jobs.create_export(db, eng, run, body.recipient, issues, user.email, body.kind)
     db.flush()
-    audit.log(db, "export", exp, new_value={"version_no": exp.version_no, "sha256": exp.sha256, "run_id": str(run.id),
+    audit.log(db, "export", exp, new_value={"kind": exp.kind, "version_no": exp.version_no, "sha256": exp.sha256, "run_id": str(run.id),
                                             "recipient": body.recipient})
     return to_dict(exp)
 
@@ -297,5 +300,5 @@ def download_export(xid: uuid.UUID, user: User = Depends(current_user), db: Sess
     audit.log(db, "download", e)
     data = storage.get(db, e.storage_key)
     return StreamingResponse(io.BytesIO(data),
-                             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             media_type=jobs.EXPORT_KINDS.get(e.kind, jobs.EXPORT_KINDS["client_workbook"])[2],
                              headers={"Content-Disposition": f'attachment; filename="{e.filename}"'})
