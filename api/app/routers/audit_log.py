@@ -32,7 +32,7 @@ def _payload(e: AuditEvent) -> dict:
 
 
 def _query(db: Session, user: User, engagement_id, tenant_id, user_email, object_type, object_id, action,
-           date_from, date_to):
+           date_from, date_to, request_id=None):
     require(db, user, "view_audit")
     q = select(AuditEvent)
     if engagement_id:
@@ -52,6 +52,8 @@ def _query(db: Session, user: User, engagement_id, tenant_id, user_email, object
         q = q.where(AuditEvent.object_id == object_id)
     if action:
         q = q.where(AuditEvent.action == action)
+    if request_id:
+        q = q.where(AuditEvent.request_id == request_id)
     if date_from:
         q = q.where(AuditEvent.ts >= date_from)
     if date_to:
@@ -63,8 +65,10 @@ def _query(db: Session, user: User, engagement_id, tenant_id, user_email, object
 def list_events(engagement_id: uuid.UUID | None = None, tenant_id: uuid.UUID | None = None,
                 user_email: str | None = None, object_type: str | None = None, object_id: str | None = None,
                 action: str | None = None, date_from: datetime | None = None, date_to: datetime | None = None,
-                limit: int = 200, offset: int = 0, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    q = _query(db, user, engagement_id, tenant_id, user_email, object_type, object_id, action, date_from, date_to)
+                request_id: str | None = None, limit: int = 200, offset: int = 0, user: User = Depends(current_user),
+                db: Session = Depends(get_db)):
+    q = _query(db, user, engagement_id, tenant_id, user_email, object_type, object_id, action, date_from, date_to,
+               request_id)
     rows = db.execute(q.limit(min(limit, 1000)).offset(offset)).scalars().all()
     return [_payload(e) for e in rows]
 
