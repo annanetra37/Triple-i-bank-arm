@@ -1,7 +1,7 @@
 # Backlog status
 
 What this first build covers against the development backlog (Version 2). The backlog describes about
-10 two-week sprints; this build covers most of the **MVP core** (roughly Sprints 0–6) as a working,
+10 two-week sprints; this build covers every MVP story that does not wait on client inputs (V15 workbook, CBA rules, C03), plus most P2 stories, as a working,
 tested, deployable application. Items marked Partial or Not started are listed so they can be planned.
 
 Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
@@ -34,7 +34,7 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 | 1.2 Banks as tenants | ✅ | tenant_id on records, enforced on every engagement query; test proves bank A cannot read bank B |
 | 1.3 Roles | ✅ | Matrix 0.4 enforced in the API; 403 logged as an audit event; role changes need a reason |
 | 1.4 Engagement membership | ✅ | Consultants/leads see only engagements they are members of |
-| 1.5 Session and access review | ⬜ | P2 |
+| 1.5 Session and access review | ✅ | Access review page and CSV, sign out everywhere, deactivate with reason |
 
 ## Epic 2: Audit and traceability core
 | Story | Status | Note |
@@ -47,7 +47,7 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 | 2.6 Audit log screen and export | ✅ | Filters + CSV export (export itself audited). Excel export of the log not yet |
 | 2.7 Engine run snapshots | ✅ | Full input JSON, results, checks, library/engine version, hashes; "Re-run snapshot" proves identical results |
 | 2.8 Lineage | ✅ | Score → L, M, each factor with who/when/reason, weights, citations (document version or loan-book cell, page, hash); counts → rows; every export in the register links to its run's lineage |
-| 2.9 Compare runs | ⬜ | P2 |
+| 2.9 Compare runs | ✅ | Results → Compare runs: changed inputs with the reasons from the audit log |
 | 2.10 Sensitive views log | 🟡 | Loan book views and all downloads logged |
 
 ## Epic 3: Library
@@ -63,7 +63,7 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 | 3.8 NACE → CBA ESG map | 🟡 | Loan book accepts a CBA ESG score column; the mapping table needs the CBA source |
 | 3.9 Climate hazard data | ⬜ | P2 |
 | 3.10 Peer library | ✅ | Peers, report year, method note, topic scores 0/1/2 with citation and page (5 illustrative peers) |
-| 3.11 Library diff | ⬜ | P2 |
+| 3.11 Library diff | ✅ | Library → Compare versions |
 
 ## Epic 4: Engagement setup
 | Story | Status | Note |
@@ -84,7 +84,7 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 | 5.5 Bank portal | ✅ | Bank coordinators see their bank, upload, mark Not available with comment; the engagement team gets an email when the bank uploads (with SMTP settings) |
 | 5.6 Citations | ✅ | Picker (document version + page + quote), no free text, "newer version available" flag |
 | 5.7 Provisional flag | ✅ | Rows linked to open requests show as provisional |
-| 5.8 Reminders | ⬜ | P2 |
+| 5.8 Reminders | ✅ | Nightly email for overdue requests (at most weekly), plus a button on Documents |
 
 ## Epic 6: Portfolio analytics
 | Story | Status | Note |
@@ -128,15 +128,15 @@ Legend: ✅ done · 🟡 partial (see note) · ⬜ not started
 ## Epics 12–17
 | Story | Status | Note |
 |---|---|---|
-| 12 Investor survey | ⬜ | P2 |
-| 13 Workshop | 🟡 | Decisions per Medium row with decision maker, date and rationale, blocking Validated (13.2, Q15); release of a run to the bank (13.4); Locked status with Admin unlock (13.5). Workshop pack (13.1) and the "workshop" change tag (13.3) pending |
+| 12 Investor survey | ⬜ | Needs the Layer 4 survey definitions (questions and the "D" rule) |
+| 13 Workshop | ✅ | Workshop mode with tagged audit (13.1), decisions (13.2, Q15), workshop pack (13.3), release to bank (13.4), Locked (13.5) |
 | 14 Checklist, gaps, roadmap | ⬜ | P2, depends on the 204-question bank |
 | 15.1 Generic Excel import/export | ✅ | Topics, scoring rows, information requests, value chain and funding: download, edit, upload, preview (added / changed / archived / problems), one reason for the import, each change audited with the import ID |
 | 15.2 Final topic list | ✅ | From the run |
 | 15.3 Materiality matrix | ✅ | Circles/diamonds, score lines 12 and 8, hover, click → lineage, SVG/PNG export |
 | 15.4 Topic journey | ✅ | |
 | 15.5 Client Excel and export register | ✅ | Values only, cover with version/run/hashes, auto version, blocked on errors, file hash |
-| 15.6–15.7 Word and slides | ⬜ | P2 |
+| 15.6–15.7 Word and slides | ✅ | Word report and slide pack in Triple I design, from a run |
 | 16.1 Checks engine | ✅ | Q01–Q17 all implemented. Q08 reads every client workbook back against its run; Q14 covers request and topic links (the 204-question checklist links will join it when that bank is loaded) |
 | 16.2 Accepted warnings | ✅ | |
 | 17 Multi-bank and annual cycle | ⬜ | P3 |
