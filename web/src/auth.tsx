@@ -4,6 +4,7 @@ import { api, tokens } from "./api";
 
 export type Me = {
   id: string; email: string; name: string; totp_enabled: boolean; needs_2fa_setup: boolean;
+  two_factor_required?: boolean; email_enabled?: boolean;
   roles: { role: string; tenant_id: string | null; tenant_name: string | null }[];
 };
 const Ctx = createContext<{ me: Me | null; loading: boolean; has: (...r: string[]) => boolean; logout: () => void }>({

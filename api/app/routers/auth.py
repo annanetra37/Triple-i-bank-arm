@@ -1,23 +1,27 @@
 from __future__ import annotations
 
+import hashlib
+import io
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import jwt
 import pyotp
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import audit
+from .. import audit, mailer, ratelimit
 from ..config import get_settings
 from ..db import SessionLocal
-from ..deps import current_user, get_db
+from ..deps import client_ip, current_user, get_db
 from ..models import Tenant, User
 from ..security import (
     REQUIRES_2FA,
     decode_token,
     hash_password,
+    jwt_secret,
     make_token,
     new_totp_secret,
     role_names,
@@ -45,6 +49,21 @@ class PasswordIn(BaseModel):
 
 class TotpIn(BaseModel):
     code: str
+
+
+class ForgotIn(BaseModel):
+    email: str
+
+
+class ResetIn(BaseModel):
+    token: str
+    new_password: str
+
+
+def _rate_limited(request: Request, what: str):
+    s = get_settings()
+    if not ratelimit.allow(f"{what}:{client_ip(request) or '-'}", s.login_rate_per_minute):
+        raise HTTPException(429, "Too many attempts from your network. Wait a minute and try again.")
 
 
 def _log_separately(db: Session, action: str, user: User | None, email: str, detail: dict):
@@ -79,12 +98,15 @@ def user_payload(db: Session, user: User) -> dict:
             for r in user.roles if r.archived_at is None
         ],
         "needs_2fa_setup": bool(role_names(user) & REQUIRES_2FA) and not user.totp_enabled,
+        "two_factor_required": bool(role_names(user) & REQUIRES_2FA) and get_settings().enforce_2fa,
+        "email_enabled": mailer.email_enabled(),
     }
 
 
 @router.post("/login")
-def login(body: LoginIn, db: Session = Depends(get_db)):
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     s = get_settings()
+    _rate_limited(request, "login")
     email = body.email.strip().lower()
     user = db.execute(select(User).where(func.lower(User.email) == email, User.archived_at.is_(None))).scalar_one_or_none()
     now = datetime.now(timezone.utc)
@@ -149,10 +171,84 @@ def change_password(body: PasswordIn, user: User = Depends(current_user), db: Se
 
 @router.post("/totp/setup")
 def totp_setup(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if user.totp_enabled:
+        raise HTTPException(409, "Two-factor authentication is already on. Ask an Admin to reset it if you lost your phone.")
     user.totp_secret = new_totp_secret()
     user.totp_enabled = False
-    uri = pyotp.TOTP(user.totp_secret).provisioning_uri(name=user.email, issuer_name="ESG Materiality Toolkit")
-    return {"secret": user.totp_secret, "otpauth_uri": uri}
+    uri = pyotp.TOTP(user.totp_secret).provisioning_uri(name=user.email, issuer_name="Triple I ESG Toolkit")
+    return {"secret": user.totp_secret, "otpauth_uri": uri, "qr_svg": _qr_svg(uri)}
+
+
+def _qr_svg(data: str) -> str | None:
+    try:
+        import segno
+    except ImportError:
+        return None
+    buf = io.BytesIO()
+    segno.make(data, error="m").save(buf, kind="svg", scale=5, border=2, xmldecl=False, svgns=True)
+    return buf.getvalue().decode()
+
+
+# ---------------------------------------------------------------- password reset by email (US-1.1)
+
+RESET_MINUTES = 60
+
+
+def _pw_fingerprint(user: User) -> str:
+    # Changes whenever the password changes, so a reset link works once.
+    return hashlib.sha256(user.password_hash.encode()).hexdigest()[:16]
+
+
+def make_reset_token(user: User) -> str:
+    now = datetime.now(timezone.utc)
+    return jwt.encode({"sub": str(user.id), "typ": "reset", "pwf": _pw_fingerprint(user), "iat": now,
+                       "exp": now + timedelta(minutes=RESET_MINUTES)}, jwt_secret(), algorithm="HS256")
+
+
+@router.post("/forgot-password")
+def forgot_password(body: ForgotIn, request: Request, db: Session = Depends(get_db)):
+    """Always answers the same, so it does not reveal which emails have accounts."""
+    _rate_limited(request, "forgot")
+    email = body.email.strip().lower()
+    user = db.execute(select(User).where(func.lower(User.email) == email, User.archived_at.is_(None))).scalar_one_or_none()
+    answer = {"ok": True, "email_enabled": mailer.email_enabled(),
+              "message": "If an account exists for this email, a reset link is on its way. It works for 60 minutes."}
+    if user is None:
+        return answer
+    origin = request.headers.get("origin") or (
+        f"https://{request.headers['x-forwarded-host']}" if request.headers.get("x-forwarded-host") else None)
+    link = mailer.app_link(f"/reset-password?token={make_reset_token(user)}", origin)
+    sent = mailer.send(user.email, "Reset your ESG Materiality Toolkit password",
+                       f"Hello {user.name},\n\nSomeone (hopefully you) asked to reset your password.\n"
+                       f"Open this link within {RESET_MINUTES} minutes to choose a new one:\n\n{link}\n\n"
+                       "If you did not ask for this, ignore this email: your password stays the same.\n")
+    ctx = audit.get_context(db)
+    ctx.user_id, ctx.user_email = user.id, user.email
+    audit.log(db, "password_reset_requested", user, new_value={"email_sent": sent})
+    return answer
+
+
+@router.post("/reset-password")
+def reset_password(body: ResetIn, request: Request, db: Session = Depends(get_db)):
+    _rate_limited(request, "reset")
+    try:
+        data = jwt.decode(body.token, jwt_secret(), algorithms=["HS256"])
+        if data.get("typ") != "reset":
+            raise jwt.InvalidTokenError("wrong type")
+        user = db.get(User, uuid.UUID(data["sub"]))
+    except (jwt.PyJWTError, ValueError, KeyError):
+        raise HTTPException(400, "This reset link is invalid or has expired. Ask for a new one.")
+    if user is None or user.archived_at or data.get("pwf") != _pw_fingerprint(user):
+        raise HTTPException(400, "This reset link has already been used or has expired. Ask for a new one.")
+    if len(body.new_password) < 10:
+        raise HTTPException(422, "Use at least 10 characters")
+    user.password_hash = hash_password(body.new_password)
+    user.failed_logins = 0
+    user.locked_until = None
+    ctx = audit.get_context(db)
+    ctx.user_id, ctx.user_email = user.id, user.email
+    audit.log(db, "password_reset", user)
+    return {"ok": True}
 
 
 @router.post("/totp/enable")

@@ -276,3 +276,8 @@ a.sh-card:hover { border-color: var(--brand-2); }
 .pw-eye { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 38px; height: 34px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted, #526052); border-radius: 6px; cursor: pointer; }
 .pw-eye:hover, .pw-eye[aria-pressed="true"] { color: var(--brand); background: rgba(0, 55, 0, .06); }
 .pw-eye:focus-visible { outline: 2px solid var(--mint); outline-offset: 0; }
+
+/* ---------- two-factor setup ---------- */
+.tfa-steps { padding-left: 20px; margin: 8px 0 0; display: grid; gap: 12px; }
+.tfa-steps li > span { display: block; margin-top: 4px; }
+.tfa-qr { display: block; width: 180px; height: 180px; margin: 8px 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; image-rendering: pixelated; }

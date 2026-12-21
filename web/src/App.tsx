@@ -20,6 +20,7 @@ import AuditLog from "./pages/AuditLog";
 import Library from "./pages/Library";
 import Admin from "./pages/Admin";
 import Account from "./pages/Account";
+import ResetPassword from "./pages/ResetPassword";
 import { Brand } from "./components/Brand";
 import { JourneyBar, StepFooter, StepGuide } from "./components/Journey";
 import { Tour, tourKey } from "./components/Tour";
@@ -35,9 +36,11 @@ function Shell() {
   useEffect(() => setMenu(false), [loc.pathname, loc.search]);
   const eng = useQuery({ queryKey: ["engagement", eid], queryFn: () => api(`/engagements/${eid}`), enabled: !!eid });
   useEffect(() => { if (eid) localStorage.setItem(LAST_ENGAGEMENT_KEY, eid); }, [eid]);
-  useEffect(() => { if (me && !localStorage.getItem(tourKey(me.id))) setTour(true); }, [me]);
+  const mustSetup2fa = !!me && me.needs_2fa_setup && !!me.two_factor_required;
+  useEffect(() => { if (me && !mustSetup2fa && !localStorage.getItem(tourKey(me.id))) setTour(true); }, [me, mustSetup2fa]);
   if (!tokens.access) return <Navigate to="/login" />;
   if (loading || !me) return <div className="main muted">Loading…</div>;
+  if (mustSetup2fa && loc.pathname !== "/account") return <Navigate to="/account?setup2fa=1" replace />;
   const closeTour = () => { localStorage.setItem(tourKey(me.id), "1"); setTour(false); };
   const statuses: Record<number, string> = {};
   (eng.data?.steps || []).forEach((s: any) => (statuses[s.step_no] = s.status));
@@ -95,7 +98,7 @@ function Shell() {
         <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>Sign out</a>
       </nav>
       <main className="main" id="main">
-        {me.needs_2fa_setup && <div className="alert warn">Your role requires two-factor authentication. <NavLink to="/account">Set it up now</NavLink>.</div>}
+        {me.needs_2fa_setup && loc.pathname !== "/account" && <div className="alert warn">Your role requires two-factor authentication. <NavLink to="/account">Set it up now</NavLink>.</div>}
         {eid && eng.data && <JourneyBar eid={eid} statuses={statuses} current={pageSteps} bankOnly={bankOnly} />}
         {eid && pageSteps.length > 0 && <StepGuide key={pageSteps[0]} stepNos={pageSteps} statuses={statuses} />}
         <Outlet />
@@ -119,6 +122,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<Shell />}>
         <Route path="/" element={<Home />} />
         <Route path="/library" element={<Library />} />
