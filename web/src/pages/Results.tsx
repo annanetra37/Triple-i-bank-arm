@@ -60,7 +60,7 @@ export default function Results() {
             ))}
             <div className="kpi"><div className="v">{res.rows.filter((r: any) => r.provisional).length}</div><div className="l">Provisional rows <Info term="provisional" /></div></div>
           </div>
-          <Tabs value={tab} onChange={setTab} tabs={[["matrix", "Materiality matrix"], ["list", "Final list"], ["funnel", "Funnel"], ["journey", "Topic journey"], ["l3", "Layer 3 in numbers"], ["decisions", `Workshop decisions (${res.rows.filter((r: any) => r.rating === "Medium").length})`], ["checks", `Checks at run (${run.data.checks?.length || 0})`]]} />
+          <Tabs value={tab} onChange={setTab} tabs={[["matrix", "Materiality matrix"], ["list", "Final list"], ["funnel", "Funnel"], ["journey", "Topic journey"], ["l3", "Layer 3 in numbers"], ["compare", "Compare runs"], ["decisions", `Workshop decisions (${res.rows.filter((r: any) => r.rating === "Medium").length})`], ["checks", `Checks at run (${run.data.checks?.length || 0})`]]} />
           {tab === "matrix" && <Matrix rows={res.rows} onPick={setLineage} />}
           {tab === "list" && (
             <div className="tablewrap"><table>
@@ -87,6 +87,7 @@ export default function Results() {
             <table><thead><tr><th>Outcome</th><th className="num">Topics</th></tr></thead>
               <tbody>{Object.entries(res.layer3_in_numbers).map(([k, v]: any) => <tr key={k}><td>{k}</td><td className="num">{v}</td></tr>)}</tbody></table>
           )}
+          {tab === "compare" && <Compare runId={runId} runs={(runs.data || []).filter((r: any) => r.status === "done")} />}
           {tab === "decisions" && <Decisions eid={eid} medium={res.rows.filter((r: any) => r.rating === "Medium")} />}
           {tab === "checks" && (
             <table><thead><tr><th>Code</th><th>Severity</th><th>Message</th></tr></thead>
@@ -240,6 +241,58 @@ function Decisions({ eid, medium }: { eid: string; medium: any[] }) {
           );
         })}</tbody>
       </table></div>
+    </>
+  );
+}
+
+const show = (v: any) => (v === null || v === undefined || v === "" ? "–" : v === true ? "yes" : v === false ? "no" : String(v));
+
+/** US-2.9: two runs side by side, with the reasons taken from the audit log. */
+function Compare({ runId, runs }: { runId: string; runs: any[] }) {
+  const others = runs.filter((r) => r.id !== runId);
+  const [other, setOther] = useState<string>("");
+  const pick = other || others[0]?.id || "";
+  const c = useQuery({ queryKey: ["compare", runId, pick], queryFn: () => api<any>(`/runs/${runId}/compare/${pick}`), enabled: !!pick });
+  const [all, setAll] = useState(false);
+  if (!others.length) return <p className="muted">Only one run so far. Run the engine again after changing inputs, then compare the two runs here.</p>;
+  const d = c.data;
+  const rows = d ? d.rows.filter((r: any) => all || r.status !== "same") : [];
+  return (
+    <>
+      <div className="row"><span>Compare with</span>
+        <select value={pick} onChange={(e) => setOther(e.target.value)} style={{ width: 260 }}>
+          {others.map((r) => <option key={r.id} value={r.id}>Run #{r.run_no} · {fmt.dt(r.created_at)}</option>)}</select>
+        <label className="small"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> show unchanged rows</label></div>
+      <ErrorBox error={c.error} />
+      {d && (
+        <>
+          <p className="small muted">Run #{d.a.run_no} → run #{d.b.run_no}. Ratings {Object.entries(d.ratings.before || {}).map(([k, v]) => `${k} ${v}`).join(", ")} → {Object.entries(d.ratings.after || {}).map(([k, v]) => `${k} ${v}`).join(", ")}.
+            {d.library_changed && " The library version changed."}{d.parameters_changed.length > 0 && ` Parameters changed: ${d.parameters_changed.join(", ")}.`}</p>
+          <h3>Scoring rows</h3>
+          {rows.length === 0 ? <p className="muted">No scoring row changed between these runs.</p> : (
+            <div className="tablewrap"><table>
+              <thead><tr><th>Row</th><th>Topic</th><th>Before</th><th>After</th><th>What changed, by whom and why</th></tr></thead>
+              <tbody>{rows.map((r: any) => (
+                <tr key={r.code}><td><b>{r.code}</b>{r.status !== "changed" && r.status !== "same" && <span className="badge b-warning" style={{ marginLeft: 4 }}>{r.status}</span>}</td><td>{r.name}</td>
+                  <td>{r.before ? <>{fmt.num(r.before.score)} <Badge v={r.before.rating} /></> : "–"}</td>
+                  <td>{r.after ? <>{fmt.num(r.after.score)} <Badge v={r.after.rating} /></> : "–"}</td>
+                  <td className="small">{r.inputs.length === 0 ? "–" : r.inputs.map((i: any) => (
+                    <div key={i.field}><b>{i.field.replace(/_/g, " ")}</b> {show(i.before)} → {show(i.after)}
+                      {i.changes.map((c: any, k: number) => <div key={k} className="muted">{c.by} · {fmt.d(c.at)}{c.reason ? ` · “${c.reason}”` : ""}</div>)}</div>))}</td></tr>))}</tbody>
+            </table></div>
+          )}
+          {d.topics.length > 0 && (<>
+            <h3>Topics</h3>
+            <div className="tablewrap"><table>
+              <thead><tr><th>Topic</th><th>Role before</th><th>Role after</th><th>What changed, by whom and why</th></tr></thead>
+              <tbody>{d.topics.map((t: any) => (
+                <tr key={t.code}><td><b>{t.code}</b> {t.name}</td><td>{show(t.role_before)}</td><td>{show(t.role_after)}</td>
+                  <td className="small">{t.inputs.map((i: any) => (
+                    <div key={i.field}><b>{i.field.replace(/_/g, " ")}</b> {show(i.before)} → {show(i.after)}
+                      {i.changes.map((c: any, k: number) => <div key={k} className="muted">{c.by} · {fmt.d(c.at)}{c.reason ? ` · “${c.reason}”` : ""}</div>)}</div>))}</td></tr>))}</tbody>
+            </table></div></>)}
+        </>
+      )}
     </>
   );
 }

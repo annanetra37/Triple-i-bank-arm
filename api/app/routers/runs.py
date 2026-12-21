@@ -163,6 +163,70 @@ def lineage_count(run_id: uuid.UUID, rating: str, user: User = Depends(current_u
     return {"count": len(rows), "rows": [{"row_id": x["row_id"], "code": x["code"], "score": x["score"]} for x in rows]}
 
 
+ROW_INPUTS = SCORE_FIELDS + ["chosen_horizon", "event_basis", "provisional"]
+TOPIC_INPUTS = ["l1_result", "s1", "s2", "s3", "s4", "s5", "critical_rule_applied", "verdict", "merge_target_code",
+                "l3_override_role", "is_lead"]
+
+
+def _reasons(db: Session, object_id: str, field: str, after, before) -> list[dict]:
+    evs = db.execute(select(AuditEvent).where(AuditEvent.object_id == object_id, AuditEvent.field == field,
+                     AuditEvent.ts > after, AuditEvent.ts <= before).order_by(AuditEvent.seq)).scalars()
+    return [{"by": e.user_email, "at": e.ts.isoformat(), "reason": e.reason, "old": e.old_value, "new": e.new_value}
+            for e in evs]
+
+
+@router.get("/runs/{a_id}/compare/{b_id}")
+def compare_runs(a_id: uuid.UUID, b_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Two runs side by side: what changed in results and inputs, with the reasons from the log (US-2.9)."""
+    a, b = _get_run(db, user, a_id), _get_run(db, user, b_id)
+    if a.engagement_id != b.engagement_id:
+        raise HTTPException(422, "Compare two runs of the same engagement")
+    if a.created_at > b.created_at:
+        a, b = b, a
+    ra = {r["code"]: r for r in (a.results or {}).get("rows", [])}
+    rb = {r["code"]: r for r in (b.results or {}).get("rows", [])}
+    ia = {r["id"]: r for r in a.input_snapshot.get("rows", [])}
+    ib = {r["id"]: r for r in b.input_snapshot.get("rows", [])}
+    rows = []
+    for code in sorted(set(ra) | set(rb)):
+        x, y = ra.get(code), rb.get(code)
+        rid = (y or x)["row_id"]
+        inputs = []
+        for f in ROW_INPUTS:
+            va, vb = (ia.get(rid) or {}).get(f), (ib.get(rid) or {}).get(f)
+            if va != vb:
+                inputs.append({"field": f, "before": va, "after": vb,
+                               "changes": _reasons(db, rid, f, a.created_at, b.created_at)})
+        status = "added" if x is None else "removed" if y is None else (
+            "changed" if (x["score"], x["rating"]) != (y["score"], y["rating"]) or inputs else "same")
+        rows.append({"code": code, "name": (y or x).get("name"), "status": status,
+                     "before": {"score": x["score"], "rating": x["rating"]} if x else None,
+                     "after": {"score": y["score"], "rating": y["rating"]} if y else None, "inputs": inputs})
+    ta = {t["assessment_id"]: t for t in a.input_snapshot.get("topics", [])}
+    tb = {t["assessment_id"]: t for t in b.input_snapshot.get("topics", [])}
+    fa = {t["topic_id"]: t.get("final_role") for t in (a.results or {}).get("topics", [])}
+    fb = {t["topic_id"]: t.get("final_role") for t in (b.results or {}).get("topics", [])}
+    topics = []
+    for aid in sorted(set(ta) | set(tb), key=lambda k: (tb.get(k) or ta.get(k))["code"]):
+        x, y = ta.get(aid) or {}, tb.get(aid) or {}
+        ch = [{"field": f, "before": x.get(f), "after": y.get(f),
+               "changes": _reasons(db, aid, f, a.created_at, b.created_at)}
+              for f in TOPIC_INPUTS if x.get(f) != y.get(f)]
+        tid = (y or x)["topic_id"]
+        if ch or fa.get(tid) != fb.get(tid):
+            topics.append({"code": (y or x)["code"], "name": (y or x).get("name"), "role_before": fa.get(tid),
+                           "role_after": fb.get(tid), "inputs": ch})
+    pa, pb = a.input_snapshot.get("parameters", {}), b.input_snapshot.get("parameters", {})
+    return {
+        "a": _run_summary(a), "b": _run_summary(b),
+        "ratings": {"before": (a.results or {}).get("ratings"), "after": (b.results or {}).get("ratings")},
+        "funnel": {"before": (a.results or {}).get("funnel"), "after": (b.results or {}).get("funnel")},
+        "library_changed": a.library_version_code != b.library_version_code,
+        "parameters_changed": sorted(k for k in set(pa) | set(pb) if pa.get(k) != pb.get(k)),
+        "rows": rows, "topics": topics,
+    }
+
+
 # --------------------------------------------------------------------------- checks
 
 
